@@ -162,7 +162,7 @@ body.drawer .side{transform:none}
 .board{background:#f7f7f2;position:relative;cursor:crosshair;user-select:none;-webkit-user-select:none}
 .dot{position:absolute;width:8px;height:8px;border-radius:50%;background:#c0392b;transform:translate(-50%,-50%)}
 .cross{position:absolute;width:22px;height:22px;transform:translate(-50%,-50%);display:flex;align-items:center;justify-content:center;font-weight:700;color:#c0392b;font-size:20px;z-index:7}
-.cross.big{font-size:34px;width:40px;height:40px;animation:pulse2 .7s infinite alternate;background:#fff8;border-radius:50%}
+.cross.big{font-size:34px;width:40px;height:40px;animation:pulse2 .7s infinite alternate;background:#fff8;border-radius:50%;color:#16a34a}
 .cross.done{color:#16a34a;font-size:16px}
 .cross small{position:absolute;top:18px;font-size:10px}
 .mon{width:250px;height:160px;border:8px solid #222;border-radius:6px;background:#000;position:relative}
@@ -383,7 +383,9 @@ const TH={
  mute:['Tạm tắt hình đúng cách (Bài 4)','Muốn HS không thấy màn: dùng AV MUTE / BLANK hoặc Win + P → PC screen only. Không che ống kính bằng vật (nhiệt rất lớn), không rút nguồn.'],
 };
 
-TH.driver=['Cài driver bảng (Bài 6)','Mỗi bảng có driver riêng, đĩa cài đi kèm hoặc tải từ web nhà sản xuất. Cài thêm phần mềm soạn bài (ActivInspire, IQBoard Software, TeachInfinityPro…). Chưa cài thì máy tính không nhận bút chạm.'];
+TH.driver=['Cài phần mềm bảng – TeachInfinityPro (Bài 6 + sách HDSD)','Tắt diệt virus → cho đĩa cài, autorun → Full Installation → khởi động lại máy để kích hoạt chương trình dịch vụ (WhiteBoard Driver). Sau đó biểu tượng bảng xuất hiện ở khay góc dưới phải: ĐỎ = chưa kết nối, XANH = bảng sẵn sàng. Không thấy biểu tượng → chạy Start › All Programs › HHAP › WhiteBoard Driver.'];
+TH.boardPower=['Nguồn của bảng IR','Bảng IR TeachInfinityPro nhận điện qua cáp USB (tiêu thụ < 1W), không cần adapter; phải dùng đúng cáp USB kèm bảng. Bài giảng vẫn ghi bước cắm nguồn vì một số loại bảng cần nguồn riêng.'];
+TH.calib=['Calibrate – chỉnh chuẩn (Bài 6 + sách HDSD)','Bấm biểu tượng bảng ở khay › Calibrate → chạm thẳng bút vào tâm dấu 十 đang nháy, lần lượt 4 điểm; Esc để huỷ. Dùng bút chính xác hơn ngón tay. Phải calibrate lại khi: dùng lần đầu, cài lại phần mềm, dời bảng hoặc máy chiếu, đổi máy tính, đổi độ phân giải. Không thấy dấu 十 → hình chiếu lọt ra ngoài bảng, chỉnh lại máy chiếu. Biểu tượng đỏ → kiểm tra USB và vật đè lên mặt bảng.'];
 TH.mask2=['Viền thừa – MASK','Hình lớn hơn màn, viền sáng tràn ra ngoài: vặn vòng ZOOM nhỏ lại cho vừa, hoặc vào MENU bật MASK để che phần viền thừa.'];
 /* ================= KIẾN THỨC CỔNG ================= */
 const PK={
@@ -526,14 +528,14 @@ const has=id=>S.st.devs.includes(id);
 function initDev(id){
  const st=S.st;
  switch(id){
-  case 'lap':case 'pc':return {on:false,mode:'pc',audio:'speaker',slide:false,media:false,menu:null,driver:false,installing:0,swOpen:false,detected:false};
+  case 'lap':case 'pc':return {on:false,mode:'pc',audio:'speaker',slide:false,media:false,menu:null,driver:false,installing:0,needRestart:false,restarting:false,svc:false,swOpen:false,detected:false};
   case 'proj':return {mask:false,on:false,warm:false,cool:false,pend:false,cap:true,input:'VGA',install:'FD',keystone:st.mount==='desk'?rnd(4,7):-rnd(3,6),zoom:rnd(25,45),focus:rnd(5,30),ft:rnd(55,80),mute:false,menu:false};
   case 'tv':return {on:false,source:'HDMI1',vol:20,mute:false};
   case 'amp':return {on:false,k:{in1:50,in2:50,in3:30,aux:50,aux2:30,bass:50,treble:50,echo:40,master:45}};
   case 'mic':return {on:false,aim:'gv'};
   case 'wmic':return {bat:false,on:false,aim:'gv'};
   case 'rcv':return {on:false};
-  case 'board':return {calib:false,cidx:-1,dots:[],strokes:[],cur:null,off:false,tool:'pen',col:'#c0392b'};
+  case 'board':return {calib:false,cidx:-1,dots:[],strokes:[],cur:null,off:false,tool:'pen',col:'#c0392b',obj:false};
   default:return {};
  }
 }
@@ -798,13 +800,18 @@ function setAudio(id,a){
  C.audio=a;C.menu=null;update();
 }
 function toggleC(id,f){D(id)[f]=!D(id)[f];update();}
-function boardDriver(id){const C=D(id);if(C.driver||C.installing)return;C.installing=1;C.menu=null;update();
- const cur=S;let p=0;const t=setInterval(()=>{if(S!==cur){clearInterval(t);return;}p+=25;C.installing=p;if(p>=100){clearInterval(t);C.installing=0;C.driver=true;toast('✓ Đã cài driver + phần mềm bảng (IQBoard / ActivInspire). Biểu tượng 🖊 xuất hiện ở khay.');reward(15);}update();},500);}
-function boardDetected(id){const C=D(id);return !!(C.driver&&peer('board.usb')&&devOf(peer('board.usb'))===id&&powered('board'));}
+function boardDriver(id){const C=D(id);if(C.driver||C.installing)return;C.installing=1;update();
+ const cur=S;let p=0;const t=setInterval(()=>{if(S!==cur){clearInterval(t);return;}p+=20;C.installing=p;if(p>=100){clearInterval(t);C.installing=0;C.driver=true;C.needRestart=true;toast('✓ Cài xong TeachInfinityPro (WhiteBoard Driver + phần mềm viết). Cần khởi động lại máy tính.',4000);reward(15);}update();},450);}
+function compRestart(id){const C=D(id);if(C.restarting)return;C.restarting=true;C.menu=null;C.needRestart=false;update();const cur=S;setTimeout(()=>{if(S!==cur)return;C.restarting=false;C.svc=C.driver;update();toast('Máy đã khởi động lại. Chương trình dịch vụ bảng (WhiteBoard Driver) tự chạy, biểu tượng ở khay góc dưới phải.',4500);},2200);}
+function svcStart(id){const C=D(id);if(!C.driver){toast('Chưa cài driver.');return;}C.svc=true;C.menu=null;update();toast('Start › All Programs › HHAP › WhiteBoard Driver: đã chạy chương trình dịch vụ.',3500);}
+function boardDetected(id){const C=D(id);return !!(C.driver&&C.svc&&!C.needRestart&&peer('board.usb')&&devOf(peer('board.usb'))===id&&powered('board')&&!D('board').obj);}
 function boardSW(id){const C=D(id);if(!C.driver){toast('Chưa cài phần mềm bảng.');return;}C.swOpen=!C.swOpen;C.menu=null;update();}
+function boardObjRemove(){D('board').obj=false;toast('Đã bỏ vật đè trên mặt bảng. Biểu tượng chuyển xanh.');reward(10);update();}
 function boardCalibStart(id){
  const C=D(id);C.menu=null;
  if(!C.driver){logErr('calib','Chưa cài driver/phần mềm bảng tương tác nên chưa có lệnh Calibrate.',false);update();return;}
+ if(!C.svc||C.needRestart){logErr('driver','Chương trình dịch vụ bảng chưa chạy (chưa khởi động lại máy sau khi cài, hoặc chưa bật từ Start › HHAP › WhiteBoard Driver).',false);update();return;}
+ if(D('board').obj){logErr('calib','Biểu tượng bảng đang ĐỎ: có vật đè lên mặt bảng nên bảng không tự kiểm tra được. Bỏ vật ra trước.',false);update();return;}
  if(!peer('board.usb')||devOf(peer('board.usb'))!==id){logErr('board','Bảng chưa nối USB với máy tính này.',false);update();return;}
  if(!powered('board')){logErr('board','Bảng tương tác chưa cắm nguồn nuôi.',false);update();return;}
  if(projStatus().state!=='img'){logErr('calib','Phải có hình chiếu lên bảng thì mới calibrate được.',false);update();return;}
@@ -892,6 +899,9 @@ function boardReady(){const lap=['lap','pc'].find(c=>has(c)&&peer('board.usb')&&
  if(!lap)return 'USB của bảng chưa cắm vào máy tính đang chiếu.';
  if(!D(lap).on)return 'Máy tính chưa bật.';
  if(!D(lap).driver)return 'Máy tính chưa cài driver bảng → không nhận bút.';
+ if(D(lap).needRestart)return 'Cài xong nhưng chưa khởi động lại máy → dịch vụ bảng chưa chạy.';
+ if(!D(lap).svc)return 'Chương trình dịch vụ bảng chưa chạy (không có biểu tượng ở khay).';
+ if(D('board').obj)return 'Biểu tượng ĐỎ: có vật đè lên mặt bảng → bảng không kết nối.';
  return null;}
 function boardClick(ev){
  if(ev.type==='pointerdown'){boardDown(ev);return;}
@@ -905,6 +915,7 @@ function boardDown(ev){
  const why=boardReady();
  if(why){if(S.mode!=='exam')toast('🖊 '+why,3500);else toast('Bút không có tác dụng.');return;}
  const off=B.calib?[0,0]:[8,6];
+ if(B.tool==='eraser'){B.strokes=B.strokes.filter(st=>!st.pts.some(p=>Math.hypot(p[0]-x-off[0],(p[1]-y-off[1])*.65)<6));update();return;}
  B.cur={pts:[[x+off[0],y+off[1]]],col:B.col,off:!B.calib};
  B.strokes.push(B.cur);
  if(!B.calib&&!S.ev.offTold){S.ev.offTold=1;if(S.mode!=='exam')logErr('calib','Nét vẽ bị <b>lệch</b> khỏi chỗ bút chạm → bảng chưa được Calibrate (chỉnh chuẩn).',false);}
@@ -913,7 +924,8 @@ function boardDown(ev){
 function boardMove(ev){const B=D('board');if(!B.cur)return;const [x,y]=bxy(ev);const off=B.cur.off?[8,6]:[0,0];B.cur.pts.push([x+off[0],y+off[1]]);update();}
 function boardUp(ev){const B=D('board');if(!B.cur)return;const st=B.cur;B.cur=null;if(!st.off&&st.pts.length>=2){if(!S.done.boardDraw){S.done.boardDraw=true;reward(30,ev.clientX,ev.clientY);}}update();}
 function boardClear(){const B=D('board');B.strokes=[];B.dots=[];update();}
-function boardColor(c){D('board').col=c;update();}
+function boardColor(c){const B=D('board');B.col=c;B.tool='pen';update();}
+function boardTool(t){D('board').tool=t;update();}
 
 /* ================= DỰNG GIAO DIỆN ================= */
 function sockHTML(pd){
@@ -1015,10 +1027,15 @@ function osHTML(id){
  let menu='';
  if(C.menu==='winp')menu=`<div class="menu"><b>Win + P – Chiếu</b>${[['pc','PC screen only'],['dup','Duplicate'],['extend','Extend'],['second','Second screen only']].map(([v,l])=>`<label onclick="setMode('${id}','${v}')"><input type="radio" ${C.mode===v?'checked':''}> ${l}</label>`).join('')}</div>`;
  if(C.menu==='audio')menu=`<div class="menu"><b>Thiết bị phát (Output)</b>${outs.map(([v,l])=>`<label onclick="setAudio('${id}','${v}')"><input type="radio" ${C.audio===v?'checked':''}> ${l}</label>`).join('')}</div>`;
- if(C.menu==='board'){const det=boardDetected(id);menu=C.driver?`<div class="menu"><b>🖊 ${det?'IQBoard – đã nhận bảng':'IQBoard – chưa phát hiện bảng'}</b>${det?'':'<div style="color:#b91c1c;font-size:11px">Kiểm tra cáp USB và nguồn của bảng</div>'}<div class="row" style="margin-top:4px"><button class="btn sm" onclick="boardCalibStart('${id}')">Calibrate (chỉnh chuẩn)</button><button class="btn sm ghost" onclick="boardSW('${id}')">${C.swOpen?'Đóng':'Mở'} phần mềm bảng</button></div></div>`:`<div class="menu"><b>💿 Đĩa cài kèm bảng (hoặc tải từ web hãng)</b>${C.installing?`<div style="margin-top:4px">Đang cài driver… ${C.installing}%<div style="height:6px;background:#ddd;border-radius:3px"><div style="width:${C.installing}%;height:100%;background:#076653;border-radius:3px"></div></div></div>`:`<div class="row" style="margin-top:4px"><button class="btn sm" onclick="boardDriver('${id}')">Cài driver + phần mềm bảng</button></div>`}</div>`;}
+ if(C.menu==='board'){const det=boardDetected(id);
+  if(!C.driver)menu=`<div class="menu" style="background:linear-gradient(105deg,#d40000 0 38%,#9a9a9a 38% 100%);color:#fff"><b>TeachInfinityPro – Autorun</b><div style="font-size:9px;opacity:.9">Đĩa cài kèm bảng · tắt phần mềm diệt virus trước khi cài</div>${C.installing?`<div style="margin-top:4px">Đang cài WhiteBoard Driver + phần mềm… ${C.installing}%<div style="height:6px;background:#0005;border-radius:3px"><div style="width:${C.installing}%;height:100%;background:#E3EF26;border-radius:3px"></div></div></div>`:`<div class="row" style="margin-top:5px"><button class="btn sm lime" onclick="boardDriver('${id}')">Full Installation</button><button class="btn sm ghost" onclick="toast('Xem hướng dẫn: Owner\'s Manual (PDF) trong đĩa.')">User Manual</button></div>`}</div>`;
+  else if(C.needRestart)menu=`<div class="menu"><b>Cài đặt hoàn tất</b><div style="font-size:11px">Lưu các file đang mở rồi khởi động lại máy để kích hoạt chương trình dịch vụ bảng.</div><div class="row" style="margin-top:4px"><button class="btn sm" onclick="compRestart('${id}')">🔄 Khởi động lại ngay</button></div></div>`;
+  else if(!C.svc)menu=`<div class="menu"><b>Không thấy biểu tượng bảng ở khay</b><div style="font-size:11px">Chương trình dịch vụ chưa chạy.</div><div class="row" style="margin-top:4px"><button class="btn sm" onclick="svcStart('${id}')">Start › HHAP › WhiteBoard Driver</button></div></div>`;
+  else{const why=!peer('board.usb')||devOf(peer('board.usb'))!==id?'USB chưa nối bảng ↔ máy tính này':!powered('board')?'bảng chưa có nguồn':D('board').obj?'có vật đè lên mặt bảng, bảng tự kiểm tra thất bại':'';
+   menu=`<div class="menu"><b>${det?'🟢':'🔴'} WhiteBoard Driver – ${det?'bảng đã kết nối':'chưa kết nối'}</b>${det?'':`<div style="color:#b91c1c;font-size:11px">${why}</div>`}<div class="row" style="margin-top:4px"><button class="btn sm" onclick="boardCalibStart('${id}')">Calibrate</button><button class="btn sm ghost" onclick="boardSW('${id}')">${C.swOpen?'Đóng':'Mở'} WhiteBoard (viết)</button>${D('board').obj?`<button class="btn sm ghost" onclick="boardObjRemove()">Bỏ vật trên bảng</button>`:''}</div></div>`;}}
  const dim=C.mode==='second'?`<div class="osdim">Màn máy tính đã tắt (Second screen only)</div>`:'';
- const wall=C.swOpen&&C.driver?`<div style="background:#fff;color:#1f2328;height:100%;padding:4px;font-size:9px"><b style="color:#076653">🖊 IQBoard Software</b> – bảng trắng · bút · màu · lưu file<div style="margin-top:3px;height:60%;border:1px dashed #aaa;border-radius:4px"></div></div>`:C.slide?`<div style="background:#fff;color:#1f6feb;height:100%;padding:4px;font-weight:600">Bài 4: Máy chiếu…</div>`:`<div>🗂 Desktop</div>`;
- const bd=has('board')?`<button onclick="compMenu('${id}','board')" style="${C.driver?'background:#E3EF26':''}">${C.driver?'🖊 IQBoard':'💿 Cài bảng TT'}</button>`:'';
+ const wall=C.restarting?`<div style="background:#000;color:#fff;height:100%;display:flex;align-items:center;justify-content:center;font-size:10px">⟳ Đang khởi động lại…</div>`:C.swOpen&&C.driver?`<div style="background:#fff;color:#1f2328;height:100%;padding:4px;font-size:9px"><b style="color:#076653">🖊 WhiteBoard – phần mềm viết</b> – bút · màu · tẩy · lưu PDF/JPG<div style="margin-top:3px;height:60%;border:1px dashed #aaa;border-radius:4px"></div></div>`:C.slide?`<div style="background:#fff;color:#1f6feb;height:100%;padding:4px;font-weight:600">Bài 4: Máy chiếu…</div>`:`<div>🗂 Desktop</div>`;
+ const bd=has('board')?`<button onclick="compMenu('${id}','board')" style="${C.driver?'background:#E3EF26':''}" title="Khay hệ thống">${!C.driver?'💿 Đĩa cài bảng':C.needRestart?'🔄 Cần khởi động lại':!C.svc?'⚠ Chưa chạy dịch vụ':boardDetected(id)?'🟢 WhiteBoard':'🔴 WhiteBoard'}</button>`:'';
  return `<div class="os">${dim}<div class="wall">${wall}${C.media?'<div style="position:absolute;right:4px;top:4px">♫ đang phát</div>':''}</div>${menu}<div class="bar"><button onclick="compMenu('${id}','winp')">⊞ + P</button><button onclick="compMenu('${id}','audio')">🔊 ${({speaker:'Loa máy',hdmi:'HDMI',line:'Line out'})[C.audio]}</button><button onclick="toggleC('${id}','slide')">📊 ${C.slide?'Đóng':'Mở'} slide</button><button onclick="toggleC('${id}','media')">${C.media?'⏸ Dừng':'▶ Phát'} nhạc/video</button>${bd}</div></div>`;
 }
 const LAST={};
@@ -1039,7 +1056,7 @@ function update(){
   const target=has('board')?'SURF-board':'SURF-scr';
   let h=projSurfHTML(ps);
   if(has('board')){const B=D('board');
-   if(B.cidx>=0)h=`<div class="img" style="background:#fff;flex-direction:column;color:#076653;font-size:.75em"><b>Calibrate</b>Chạm vào tâm dấu + số ${B.cidx+1}</div>`+CAL_PTS.map((t,i)=>i===B.cidx?`<div class="cross big" style="left:${t[0]}%;top:${t[1]}%">+<small>${i+1}</small></div>`:i<B.cidx?`<div class="cross done" style="left:${t[0]}%;top:${t[1]}%">✓</div>`:'').join('');
+   if(B.cidx>=0)h=`<div class="img" style="background:#fff;flex-direction:column;color:#076653;font-size:.75em"><b>Calibrate</b>Chạm thẳng bút vào tâm dấu 十 đang nháy (${B.cidx+1}/4) · Esc để huỷ</div>`+CAL_PTS.map((t,i)=>i===B.cidx?`<div class="cross big" style="left:${t[0]}%;top:${t[1]}%">+<small>${i+1}</small></div>`:i<B.cidx?`<div class="cross done" style="left:${t[0]}%;top:${t[1]}%">✓</div>`:'').join('');
    const strokes=B.strokes.length?`<svg viewBox="0 0 100 100" preserveAspectRatio="none" style="position:absolute;inset:0;width:100%;height:100%;pointer-events:none;z-index:6">${B.strokes.map(st=>st.pts.length>1?`<polyline points="${st.pts.map(p=>p[0].toFixed(1)+','+p[1].toFixed(1)).join(' ')}" fill="none" stroke="${st.col}" stroke-width="${st.off?1.2:1.4}" stroke-linecap="round" stroke-linejoin="round" vector-effect="non-scaling-stroke" style="stroke-width:${st.off?3:4}px" opacity="${st.off?.75:1}"/>`:`<circle cx="${st.pts[0][0]}" cy="${st.pts[0][1]}" r="1" fill="${st.col}"/>`).join('')}</svg>`:'';
    h+=strokes;}
   setHTML(target,h);
@@ -1099,8 +1116,9 @@ function stepsFor(){
  if(has('board')){
   out.push(['Bảng: cắm nguồn nuôi',()=>powered('board')]);
   out.push(['Bảng: cáp USB → máy tính',()=>!!peer('board.usb')]);
-  out.push(['Máy tính: 💿 cài driver + phần mềm bảng',()=>['lap','pc'].some(c=>has(c)&&D(c).driver)]);
-  out.push(['🖊 IQBoard › Calibrate, chạm 4 dấu +',()=>S.done.boardCalib]);
+  out.push(['Máy tính: 💿 đĩa cài › Full Installation',()=>['lap','pc'].some(c=>has(c)&&D(c).driver)]);
+  out.push(['Khởi động lại máy → biểu tượng khay 🟢',()=>['lap','pc'].some(c=>has(c)&&D(c).svc&&!D(c).needRestart)]);
+  out.push(['Biểu tượng khay › Calibrate, chạm 4 dấu 十',()=>S.done.boardCalib]);
   out.push(['Kéo bút viết thử lên bảng',()=>S.done.boardDraw]);
  }
  if(has('amp')){
@@ -1156,7 +1174,7 @@ function controlsHTML(id){
   case 'mic':return `<div class="dctl"><button onclick="micOn()">Công tắc ON/OFF</button><button onclick="micSpeak('mic')">🗣 Nói "alô alô"</button><button onclick="micBlow('mic')">💨 Thổi / gõ thử</button><label>Hướng <select data-b="aim-mic" onchange="micAim('mic',this.value)"><option value="gv">về miệng GV</option><option value="loa">về phía loa</option></select></label></div><div class="dstat" id="DSTAT-mic"></div>`;
   case 'wmic':return `<div class="dctl"><button onclick="wmicBat()">🔋 Lắp / tháo pin</button><button onclick="wmicOn()">Công tắc ON/OFF</button><button onclick="micSpeak('wmic')">🗣 Nói "alô alô"</button><button onclick="micBlow('wmic')">💨 Thổi / gõ thử</button><label>Hướng <select data-b="aim-wmic" onchange="micAim('wmic',this.value)"><option value="gv">về miệng GV</option><option value="loa">về phía loa</option></select></label></div><div class="dstat" id="DSTAT-wmic"></div>`;
   case 'rcv':return `<div class="dctl"><button class="pw" onclick="rcvOn()">⏻ Bộ thu</button></div><div class="dstat" id="DSTAT-rcv"></div>`;
-  case 'board':{const B=D('board');return `<div class="hint" style="margin-bottom:8px">Bảng = mặt chiếu + cảm ứng. Viết bằng cách <b>kéo ngón tay / chuột</b> trên bảng dưới đây.</div><div class="surf board dscr" id="DSURF-board" style="background:#f7f7f2;border-color:#ddd;max-width:560px;touch-action:none;cursor:crosshair" onpointerdown="boardDown(event)" onpointermove="boardMove(event)" onpointerup="boardUp(event)" onpointercancel="boardUp(event)"></div><div class="dctl" style="margin-top:8px"><span style="font-size:12px">Bút:</span>${['#c0392b','#1f6feb','#111','#16a34a'].map(c=>`<button onclick="boardColor('${c}')" style="width:30px;height:30px;border-radius:50%;background:${c};border:3px solid ${B.col===c?'#E3EF26':'transparent'};padding:0"></button>`).join('')}<button onclick="boardClear()">🧽 Xoá bảng</button></div><div class="dstat" id="DSTAT-board"></div>`;}
+  case 'board':{const B=D('board');return `<div class="hint" style="margin-bottom:8px">Bảng = mặt chiếu + cảm ứng. Viết bằng cách <b>kéo ngón tay / chuột</b> trên bảng dưới đây.${B.obj?' <b style="color:#fca5a5">⚠ Đang có vật đè lên mặt bảng.</b>':''}</div>${B.obj?`<div class="dctl" style="margin-bottom:8px"><button onclick="boardObjRemove()">🧹 Bỏ vật khỏi mặt bảng</button></div>`:''}<div class="surf board dscr" id="DSURF-board" style="background:#f7f7f2;border-color:#ddd;max-width:560px;touch-action:none;cursor:crosshair" onpointerdown="boardDown(event)" onpointermove="boardMove(event)" onpointerup="boardUp(event)" onpointercancel="boardUp(event)"></div><div class="dctl" style="margin-top:8px"><span style="font-size:12px">Bút:</span>${[['#c0392b','đỏ'],['#111','đen'],['#1f6feb','xanh']].map(([c,n])=>`<button onclick="boardColor('${c}')" title="Khe bút ${n}" style="width:30px;height:30px;border-radius:50%;background:${c};border:3px solid ${B.col===c&&B.tool==='pen'?'#E3EF26':'transparent'};padding:0"></button>`).join('')}<button onclick="boardTool('eraser')" style="${B.tool==='eraser'?'background:#E3EF26;color:#06231D':''}">🧽 Tẩy</button><button onclick="boardClear()">Trang mới</button></div><div class="muted2" style="margin-top:4px">Khay bút thông minh: đỏ · đen · xanh · tẩy — màu nét theo <b>khe</b> nhấc bút, không theo màu vỏ bút. Chạm giữ 2 giây = chuột phải.</div><div class="dstat" id="DSTAT-board"></div>`;}
   case 'scr':return `<div class="surf dscr" id="DSURF-scr" style="background:#e8e8e3;border-color:#f4f4f0"></div>`;
   default:return `<div class="dstat" id="DSTAT-${id}"></div>`;
  }
@@ -1253,7 +1271,7 @@ let raf=null;function loop(){drawWires();raf=requestAnimationFrame(loop);}
 function showPop(h,ev){const p=$('#pop');p.innerHTML=h;p.style.display='block';const x=Math.min(ev.clientX+8,innerWidth-300),y=Math.min(ev.clientY+8,innerHeight-200);p.style.left=x+'px';p.style.top=y+'px';}
 function hidePop(){$('#pop').style.display='none';}
 document.addEventListener('click',e=>{if(!e.target.closest('#pop')&&!e.target.closest('.port'))hidePop();});
-document.addEventListener('keydown',e=>{if(e.key==='Escape'&&S){S.pending=null;renderTray();markPorts();hidePop();closeModal();}});
+document.addEventListener('keydown',e=>{if(e.key==='Escape'&&S&&has('board')&&D('board').cidx>=0){D('board').cidx=-1;toast('Đã huỷ calibrate (Esc).');update();return;}if(e.key==='Escape'&&S){S.pending=null;renderTray();markPorts();hidePop();closeModal();}});
 
 /* ================= HƯỚNG DẪN LẦN ĐẦU ================= */
 function showIntro(force){
@@ -1342,7 +1360,7 @@ const SOL={
   st:()=>{Object.assign(D('proj'),{on:true,cap:false,input:'HDMI',install:'FD',keystone:0,zoom:80});D('proj').focus=D('proj').ft;const A=D('amp');A.on=true;A.k.master=50;A.k.echo=0;Object.assign(D('lap'),{on:true,mode:'dup',audio:'line',media:true,slide:true});},
   text:['Hình: HDMI (hoặc VGA) laptop → máy chiếu; làm đủ 6 bước máy chiếu.','Tiếng: cáp 3.5mm → RCA từ tai nghe laptop → MUSIC IN tăng âm; đấu 2 loa.','MASTER về 0 khi cắm và khi bật/tắt tăng âm; ECHO về 0.','Laptop: Win + P Duplicate; đầu ra âm thanh Tai nghe/Line out (không chọn HDMI, vì tiếng sẽ vào máy chiếu).','Tắt: tăng âm (MASTER 0 → tắt), máy chiếu (POWER 2 lần → làm mát → rút nguồn).']},
  s9:{w:[['power','proj.ac','out.s1'],['power','board.ac','out.s2'],['vga','lap.vga','proj.vga'],['usb','lap.usb','board.usb']],
-  st:()=>{Object.assign(D('proj'),{on:true,cap:false,input:'VGA',install:'FC',keystone:0,zoom:80});D('proj').focus=D('proj').ft;Object.assign(D('lap'),{on:true,mode:'dup',driver:true,slide:true});D('board').calib=true;},
+  st:()=>{Object.assign(D('proj'),{on:true,cap:false,input:'VGA',install:'FC',keystone:0,zoom:80});D('proj').focus=D('proj').ft;Object.assign(D('lap'),{on:true,mode:'dup',driver:true,svc:true,slide:true});D('board').calib=true;},
   text:['Cắm nguồn máy chiếu và bảng tương tác.','Laptop → máy chiếu: VGA (vặn vít) hoặc HDMI. Laptop → bảng: cáp USB A–B.','Máy chiếu: tháo nắp, POWER, INPUT, Front – Ceiling, Keystone/Zoom/Focus cho hình vừa khít bảng.','Laptop: cài driver/phần mềm bảng; Win + P Duplicate.','Chuột phải biểu tượng phần mềm bảng → Calibrate → chạm lần lượt các dấu cộng.','Viết thử lên bảng.']},
  s10:{w:[['power','proj.ac','out.s1'],['power','tv.ac','out.s2'],['power','split.ac','out.s3'],['vga','lap.vga','split.in'],['vga','split.o1','proj.vga'],['vga','split.o2','tv.vga']],
   st:()=>{Object.assign(D('proj'),{on:true,cap:false,input:'VGA',install:'FD',keystone:0,zoom:80});D('proj').focus=D('proj').ft;D('tv').on=true;D('tv').source='RGB';Object.assign(D('lap'),{on:true,mode:'dup',slide:true});},
@@ -1365,6 +1383,8 @@ const FAULTS=[
  {id:'spill',l:'Hình tràn ra ngoài màn (Zoom quá lớn, chưa Mask)',ok:()=>has('proj'),f:()=>{const p=D('proj');p.zoom=97;p.mask=false;},th:'mask2'},
  {id:'zoom',l:'Hình quá nhỏ (Zoom chưa chỉnh)',ok:()=>has('proj'),f:()=>{D('proj').zoom=30;},th:'zoomfocus'},
  {id:'splitpw',l:'Bộ chia VGA chưa cấp nguồn',ok:()=>has('split'),f:()=>{S.conns=S.conns.filter(c=>c.a!=='split.ac');},th:'splitter'},
+ {id:'objpress',l:'Có vật (giẻ lau / hộp phấn) đè lên mặt bảng – biểu tượng đỏ',ok:()=>has('board'),f:()=>{D('board').obj=true;S.done.boardDraw=false;},th:'calib'},
+ {id:'svcoff',l:'Chương trình dịch vụ bảng bị tắt (không còn biểu tượng ở khay)',ok:()=>has('board')&&['lap','pc'].some(c=>has(c)&&D(c).svc),f:()=>{['lap','pc'].forEach(c=>{if(has(c))D(c).svc=false;});S.done.boardDraw=false;},th:'driver'},
  {id:'usbout',l:'Cáp USB của bảng bị tuột',ok:()=>has('board')&&!!peer('board.usb'),f:()=>{S.conns=S.conns.filter(c=>c.a!=='board.usb'&&c.b!=='board.usb');D('board').calib=false;S.done.boardCalib=false;S.done.boardDraw=false;},th:'board'},
  {id:'uncalib',l:'Bảng bị mất chỉnh chuẩn (nét viết lệch)',ok:()=>has('board'),f:()=>{D('board').calib=false;S.done.boardCalib=false;S.done.boardDraw=false;S.ev.offTold=0;},th:'calib'},
  {id:'echo',l:'ECHO đang bật to',ok:()=>has('mic')&&S.ampModel==='ampE',f:()=>{D('amp').k.echo=70;},th:'echo'},
@@ -1398,7 +1418,7 @@ function goalDiag(g){
   case 'tvSound':{const t=D('tv'),ts=tvStatus();return [['Tivi có hình',ts.state==='img'],['Máy tính đang phát nhạc/video',C.some(c=>c.media)],[ts.kind==='vga'?'Cáp 3.5mm Line out → AUDIO IN (PC), đầu ra "Line out"':'Đầu ra âm thanh máy tính là HDMI',tvAudio()||(t.mute||t.vol<=0)],['Tivi không MUTE, VOL > 0',!t.mute&&t.vol>0],['Không cắm tai nghe/AUDIO OUT của tivi sang tăng âm',!tvOutToAmp()]];}
   case 'ampMusic':{const A=D('amp'),sw=spkWiring();return [['Tăng âm cắm nguồn, đã bật',A.on&&powered('amp')],['MASTER > 0',A.k.master>0],['Có cáp âm thanh vào AUX / MUSIC IN',['aux','aux2'].some(k=>peer('amp.'+k))],['Núm AUX / MUSIC > 0',['aux','aux2'].some(k=>peer('amp.'+k)&&A.k[k]>0)],['Máy tính (hoặc tivi) đang phát, đầu ra đúng',['aux','aux2'].some(k=>lineActive(k))],['2 loa: mỗi kênh một loa, đỏ (+) đen (−)',sw.both]];}
   case 'micWired':case 'micWireless':{const A=D('amp'),sw=spkWiring();const w=g==='micWireless';return [['Tăng âm bật, MASTER > 0',A.on&&A.k.master>0],...(w?[['Micro không dây: lắp pin + bật',D('wmic').bat&&D('wmic').on],['Bộ thu: cắm adapter + bật + nối vào cổng MIC/IN',D('rcv').on&&powered('rcv')&&!!peer('rcv.out')]]:[['Micro có dây: cắm vào cổng MIC/IN, công tắc ON',!!peer('mic.xlr')&&D('mic').on]]),['Núm kênh micro (IN/MIC) > 0',['in1','in2','in3'].some(k=>micActive(k)===(w?'wmic':'mic')&&A.k[k]>0)],['2 loa đấu đúng',sw.both],['Micro không hướng về phía loa',D(w?'wmic':'mic').aim!=='loa'],...(S.ampModel==='ampE'?[['ECHO về 0 (dạy học)',A.k.echo<=10]]:[]),['Bấm 🗣 Nói trên micro để thử (không thổi)',!!S.done[g]]];}
-  case 'boardCalib':{const lp=['lap','pc'].find(has);return [['Bảng đã cắm nguồn nuôi',powered('board')],['Cáp USB bảng → máy tính',!!peer('board.usb')],['Máy tính đã cài driver + phần mềm bảng',!!(lp&&D(lp).driver)],['Phần mềm nhận bảng (USB + nguồn + driver)',!!(lp&&boardDetected(lp))],['Có hình chiếu lên bảng',projStatus().state==='img'],['🖊 IQBoard › Calibrate, chạm đúng 4 dấu + theo thứ tự',!!S.done.boardCalib]];}
+  case 'boardCalib':{const lp=['lap','pc'].find(has);return [['Bảng đã cắm nguồn nuôi',powered('board')],['Cáp USB bảng → máy tính',!!peer('board.usb')],['Máy tính đã cài TeachInfinityPro (Full Installation)',!!(lp&&D(lp).driver)],['Đã khởi động lại, dịch vụ bảng đang chạy',!!(lp&&D(lp).svc&&!D(lp).needRestart)],['Biểu tượng khay 🟢 (USB + nguồn + không vật đè)',!!(lp&&boardDetected(lp))],['Có hình chiếu lên bảng',projStatus().state==='img'],['🖊 IQBoard › Calibrate, chạm đúng 4 dấu + theo thứ tự',!!S.done.boardCalib]];}
   case 'boardDraw':return [['Đã calibrate (nét không bị lệch)',!!S.done.boardCalib],['Kéo bút trên bảng để viết một nét',!!S.done.boardDraw]];
   case 'projShutdown':return [['Đã có hình chuẩn trước đó',anyDone(['projImage','pcOnProj','lapOnProj','boardImage','bothImage'])],['Bấm POWER 2 lần, chờ làm mát xong (đèn đỏ đứng)',has('proj')&&!D('proj').on&&!D('proj').cool],['Rút dây nguồn máy chiếu khỏi ổ điện',!!S.done.projShutdown]];
   case 'ampShutdown':return [['Đã có tiếng ra loa trước đó',anyDone(['micWired','micWireless','ampMusic'])],['Đưa MASTER về 0',D('amp').k.master===0],['Bấm POWER tắt tăng âm',!!S.done.ampShutdown]];
@@ -1533,7 +1553,7 @@ const LESSONS=[
  {n:3,t:'Sử dụng hệ thống âm thanh (tăng âm – loa – micro)',emo:'🔊',pts:['Tăng âm khuếch đại âm thanh khi cần; dạy học không cần trang âm phức tạp, chọn theo mục đích, yêu cầu.','MONO: 1 kênh, nghe đồng nhất → hội thảo, dạy học. STEREO: 2 kênh L/R. 5.1: 6 kênh (2 trước, 2 vòm sau, 1 giữa, 1 siêu trầm); 7.1.','Tăng âm: nguồn 100–120V/220–240V AC; công suất ra danh định; trở kháng ra 4/8/16Ω. Mặt trước: POWER, MASTER, BASS/MID/TREBLE, khối MIC, ECHO, MUSIC. Mặt sau: input, output, trạm đấu loa.','Micro điện động phổ biến nhất, trở kháng chuẩn 600Ω hợp đầu vào MIC. Tín hiệu micro rất nhỏ (vài mV).','Nối loa: P(loa) ≥ P(ra tăng âm); Z(loa) ≥ Z(ra tăng âm); đúng cực tính. RCA trắng = trái (L), đỏ = phải (R) vào LINE IN.','Loa đặt cao hơn đầu người, quay xuống. Ban đầu: MASTER về 0, MIC/MUSIC ở giữa, BALANCE giữa; dạy học tắt ECHO.','Lưu ý: không đoản mạch đầu ra loa; cắm micro/line in phải đưa chiết áp về 0; chỉnh núm từ từ; tắt: về 0 rồi mới tắt. Micro: không gõ/thổi, tháo pin, đánh dấu khi ≥ 2 micro, bộ thu "nhìn thấy" micro, không hướng vào loa (lacxen).'],tip:'Hay hỏi: về 0 trước khi cắm/bật/tắt, Z và P, lacxen, các lưu ý micro.'},
  {n:4,t:'Sử dụng máy chiếu trong dạy học',emo:'📽️',pts:['Vai trò: phóng to và chiếu hình ảnh/video từ máy tính, đầu DVD, tivi…','3 chỉ tiêu ảnh hưởng chất lượng hình: cường độ sáng (ANSI lumen), độ phân giải, độ tương phản.','Nguồn 100–240V AC, rất nhạy đột biến điện → không tắt đột ngột, nên có UPS. Môi trường thoáng mát 25–28°C, không bụi, khói; không chắn quạt thoát nhiệt.','Lắp đặt: vuông góc màn chiếu; 4 chế độ Front/Rear – Desk/Ceiling; hình thang → KEYSTONE.','Phím: POWER (đỏ chờ, xanh làm việc), INPUT, MENU, ENTER, FREEZE, D.ZOOM, KEYSTONE.','6 bước: nguồn → cáp tín hiệu (vặn vít) → bật (kiểm tra, tháo nắp thấu kính, POWER, INPUT) → xuất tín hiệu (Win + P) → ZOOM, FOCUS, chân máy, KEYSTONE → tắt (POWER 2 lần, làm mát ~2 phút, không rút phích khi đang làm mát).','Sự cố: hình thang → KEYSTONE; không có hình → chế độ xuất, cáp, INPUT; chữ ngược → chế độ lắp đặt; nhòe → ZOOM, FOCUS, độ phân giải, dây, vệ sinh.'],tip:'Thuộc 6 bước, các sự cố và cách tắt máy đúng.'},
  {n:5,t:'Sử dụng tivi trong dạy học',emo:'📺',pts:['Vai trò: trình chiếu, phóng to nội dung từ nhiều nguồn kèm âm thanh; tạo môi trường tương tác GV – HS.','Công nghệ: CRT, Plasma (tương phản cao, góc rộng; cháy hình, hao điện), LCD/LED (nhẹ, ít điện; góc hẹp hơn).','Thông số: cỡ màn = đường chéo (inch); tỉ lệ 4:3, 16:9; tần số quét; độ phân giải SD 720×576, HD 1280×720, Full HD 1920×1080, 4K 3840×2160; độ tương phản; độ sáng; góc nhìn.','Lưu ý: CRT xem cách ≥ 6 lần đường chéo; tắt rồi mới phủ khăn (không phủ khi đang/vừa chạy); lau khi đã tắt và nguội; tránh va đập.','Kết nối: HDMI (hình + tiếng); máy tính VGA → PC/RGB IN + 3.5mm tiếng; chia VGA 1→2; điện thoại qua MHL hoặc Screen Mirroring/Miracast.'],tip:'Nhớ độ phân giải, lưu ý bảo quản, kết nối VGA + 3.5mm.'},
- {n:6,t:'Sử dụng bảng tương tác trong dạy học',emo:'🖊️',pts:['Vai trò: trình chiếu (như máy chiếu); viết vẽ (như phấn bảng); lưu thao tác thành file; phần mềm hỗ trợ soạn bài, tạo tương tác.','Kết nối: máy tính là trung tâm. Bảng: nguồn + USB với máy tính. Máy chiếu: nguồn + VGA/HDMI với máy tính.','Cài driver và phần mềm (ActivInspire, IQBoard Software, TeachInfinityPro…).','Calibrate: chuột phải biểu tượng (ActivManager/WhiteBoard) → Calibrate → chạm lần lượt các dấu cộng.'],tip:'Nhớ sơ đồ: máy tính ở giữa, USB sang bảng, VGA/HDMI sang máy chiếu.'},
+ {n:6,t:'Sử dụng bảng tương tác trong dạy học',emo:'🖊️',pts:['Vai trò: trình chiếu (như máy chiếu); viết vẽ (như phấn bảng); lưu thao tác thành file; phần mềm hỗ trợ soạn bài, tạo tương tác.','Kết nối: máy tính là trung tâm. Bảng: nguồn + USB với máy tính (bảng IR TeachInfinityPro lấy điện qua USB, dùng đúng cáp kèm bảng). Máy chiếu: nguồn + VGA/HDMI với máy tính. Hình chiếu phải nằm trọn trong vùng viết của bảng.','Cài phần mềm TeachInfinityPro: tắt diệt virus → đĩa cài autorun → Full Installation → <b>khởi động lại máy</b>. Chương trình dịch vụ (WhiteBoard Driver) tự chạy, biểu tượng ở khay: 🔴 chưa kết nối, 🟢 sẵn sàng.','Calibrate: bấm biểu tượng khay → Calibrate → chạm thẳng bút vào tâm dấu 十 đang nháy, lần lượt 4 điểm (Esc huỷ). Calibrate lại khi: lần đầu dùng, cài lại phần mềm, dời bảng/máy chiếu, đổi máy tính, đổi độ phân giải.','Dùng: chạm = click trái, chạm giữ ~2 giây = click phải, chạm 2 lần = double click. Khay bút thông minh: khe đỏ – đen – xanh – tẩy, màu nét theo khe nhấc bút.','Sự cố: không có biểu tượng → dịch vụ chưa chạy/chưa cài/chưa cắm USB; biểu tượng đỏ → vật đè lên mặt bảng, driver lỗi; nét lệch → calibrate lại hoặc chỉnh méo máy chiếu; không thấy dấu 十 → hình chiếu lọt ra ngoài bảng.'],tip:'Nhớ: máy tính ở giữa; cài xong phải khởi động lại; biểu tượng xanh mới calibrate; nét lệch = calibrate lại.'},
  {n:7,t:'Kết nối hệ thống thiết bị dạy học',emo:'🔗',pts:['Nguồn tín hiệu từ máy tính: hình → máy chiếu / tivi / bảng tương tác; tiếng → loa máy tính hoặc tăng âm – loa.','Hệ thống hình + tiếng: máy tính → máy chiếu/tivi (video) và → tăng âm (audio).','Máy tính + máy chiếu + tivi + tăng âm: chia tín hiệu hình (bộ chia) và đưa tiếng sang tăng âm.','Thiết bị cầm tay: có dây (cáp chuyển, MHL) hoặc không dây (Miracast, Screen Mirroring, bộ thu wifi cắm máy chiếu).'],tip:'Luôn tách hai đường: hình đi đâu, tiếng đi đâu.'},
 ];
 Object.assign(TH,Object.fromEntries(LESSONS.map(l=>['bai'+l.n,['Bài '+l.n+': '+l.t,l.tip]])));
@@ -1612,6 +1632,12 @@ const QB_RAW=[
 [6,1,'Trong hệ thống bảng tương tác, thiết bị trung tâm là?',['Máy tính','Máy chiếu','Bảng tương tác','Tăng âm'],'Mọi thiết bị đều nối với máy tính.'],
 [6,1,'Calibrate bảng tương tác để làm gì?',['Điểm chạm khớp với hình chiếu','Tăng độ sáng của hình chiếu','Cài phần mềm soạn bài giảng','Chuyển nguồn vào máy chiếu'],'Chỉnh chuẩn vị trí chạm.'],
 [6,2,'Viết lên bảng nhưng nét hiện lệch chỗ bút chạm. Xử lý?',['Calibrate lại bảng tương tác','Chỉnh FOCUS của máy chiếu','Đổi cáp VGA sang HDMI','Bật Duplicate bằng Win + P'],'Chạm lần lượt các dấu cộng.'],
+[6,1,'Biểu tượng WhiteBoard ở khay màu đỏ nghĩa là gì?',['Bảng và máy tính chưa kết nối','Bảng đã sẵn sàng để viết','Đang calibrate dở dang','Pin bút điện tử sắp hết'],'Đỏ = chưa kết nối; xanh = bảng hoạt động bình thường.'],
+[6,1,'Sau khi cài phần mềm bảng xong cần làm gì để kích hoạt?',['Khởi động lại máy tính','Rút cáp USB rồi cắm lại','Tắt máy chiếu rồi bật lại','Đổi độ phân giải màn hình'],'Sách HDSD: lưu file rồi restart để chương trình dịch vụ chạy.'],
+[6,2,'Khi nào KHÔNG cần calibrate lại bảng?',['Mở thêm một file PowerPoint mới','Vừa dời máy chiếu sang vị trí khác','Vừa đổi độ phân giải máy tính','Vừa đổi sang laptop khác'],'Calibrate lại khi: lần đầu, cài lại, dời bảng/máy chiếu, đổi máy tính, đổi độ phân giải.'],
+[6,2,'Đang calibrate nhưng không thấy dấu 十 trên bảng. Nguyên nhân?',['Hình chiếu lọt một phần ra ngoài bảng','Cáp USB bảng chưa được cắm','Máy tính chưa cài phần mềm bảng','Bút điện tử đã hết pin'],'Dấu 十 nằm ngoài vùng bảng → chỉnh lại máy chiếu cho hình nằm trọn trong bảng.'],
+[6,2,'Chạm và giữ bút trên bảng khoảng 2 giây tương đương thao tác nào?',['Click chuột phải','Click chuột trái','Click đúp','Kéo thả'],'Chạm = click trái; giữ 2 giây = click phải; chạm 2 lần = double click.'],
+[6,3,'Biểu tượng khay đang đỏ dù USB đã cắm, driver đã cài. Kiểm tra gì trước?',['Có vật đè lên mặt bảng không','Máy chiếu đã chọn đúng INPUT chưa','Độ sáng máy chiếu đủ chưa','Loa tăng âm đã bật chưa'],'Sách HDSD: vật đè lên bề mặt làm bảng tự kiểm tra thất bại → biểu tượng đỏ.'],
 [6,2,'Máy tính chưa có lệnh Calibrate. Vì sao?',['Chưa cài driver/phần mềm bảng','Máy chiếu chưa chọn đúng INPUT','Cáp VGA chưa được vặn vít','Tivi chưa được bật nguồn'],'Driver đi kèm hoặc tải từ nhà sản xuất.'],
 [7,1,'Máy tính + máy chiếu + tăng âm, phương án hợp lý?',['Hình → máy chiếu, tiếng → tăng âm','Hình → tăng âm, tiếng → máy chiếu','Hình và tiếng đều → tăng âm','Bỏ tăng âm, chỉ dùng máy chiếu'],'Tách đường video và audio.'],
 [7,1,'Cáp VGA truyền được cả hình và tiếng.',false,'Sai. VGA chỉ truyền hình.'],
@@ -1641,7 +1667,8 @@ const ORAL=[
  {l:3,q:'Máy tính đã nối tăng âm nhưng tiếng vẫn ra loa laptop. Điều chỉnh thế nào?',p:['Kiểm tra cáp 3.5mm → RCA từ Line out/tai nghe vào LINE IN/AUX','Chọn thiết bị phát là Headphones/Line out','Tăng âm đã bật, núm AUX/MUSIC và MASTER > 0','Loa đấu đúng vào SPEAKER OUT']},
  {l:3,q:'Bật/tắt tăng âm thì loa kêu bụp to, hoặc cắm giắc có tiếng rất khó chịu. Vì sao, xử lý?',p:['Do chiết áp âm lượng chưa về 0: xung/tạp âm tiếp xúc bị khuếch đại','Đưa MASTER (và kênh) về 0 trước khi cắm, bật, tắt','Chỉnh núm từ từ','Giắc cắm tiếp xúc tốt, dùng dây chuẩn']},
  {l:7,q:'Trình bày các phương án kết nối máy tính, máy chiếu và tăng âm; chọn phương án tối ưu.',p:['Hình: máy tính → máy chiếu bằng VGA hoặc HDMI','Tiếng: cáp 3.5mm → RCA từ máy tính vào LINE IN tăng âm','Nếu dùng HDMI: chọn OUTPUT âm thanh là Line out (không để HDMI)','Nêu phương án tối ưu và lý do (cổng có sẵn, chất lượng, đơn giản)','Loa đấu đúng cực, Z và P phù hợp']},
- {l:6,q:'Trình bày phương án kết nối bảng tương tác, máy chiếu, máy tính và thao tác chỉnh chuẩn.',p:['Máy tính là trung tâm','Bảng: nguồn nuôi + USB với máy tính','Máy chiếu: nguồn + VGA/HDMI với máy tính','Cài driver, phần mềm bảng','Calibrate: chuột phải biểu tượng → Calibrate → chạm lần lượt các dấu cộng']},
+ {l:6,q:'Trình bày phương án kết nối bảng tương tác, máy chiếu, máy tính và thao tác chỉnh chuẩn.',p:['Máy tính là trung tâm','Bảng: nguồn nuôi + USB với máy tính (dùng đúng cáp kèm bảng)','Máy chiếu: nguồn + VGA/HDMI với máy tính; hình nằm trọn trong vùng viết của bảng','Cài phần mềm bảng (TeachInfinityPro: Full Installation) rồi khởi động lại máy','Biểu tượng ở khay chuyển xanh (đỏ = chưa kết nối)','Calibrate: bấm biểu tượng → Calibrate → chạm thẳng bút vào tâm 4 dấu 十 đang nháy']},
+ {l:6,q:'Bảng tương tác đã nối máy tính nhưng viết không ăn hoặc nét bị lệch. Nêu cách xử lý.',p:['Không có biểu tượng ở khay → chạy/cài chương trình dịch vụ, kiểm tra USB','Biểu tượng đỏ → bỏ vật đè trên mặt bảng, cài lại driver','Biểu tượng xanh mà nét lệch → calibrate lại','Nét lệch chỉ một vùng → máy chiếu bị méo, chỉnh lại máy chiếu rồi calibrate','Không thấy dấu 十 khi calibrate → hình chiếu lọt ra ngoài bảng, chỉnh máy chiếu']},
  {l:7,q:'Trình bày phương án kết nối máy tính để bàn, laptop với máy chiếu và cách chuyển đổi nguồn.',p:['Máy bàn → cổng VGA; laptop → cổng HDMI (hoặc VGA thứ hai)','Chuyển nguồn bằng INPUT trên máy chiếu/điều khiển','Hoặc dùng chung một cổng: tháo – cắm lại đúng cách','Mỗi máy Win + P chọn Duplicate','Chế độ lắp đặt đúng (để bàn / treo trần), chỉnh Keystone, Zoom, Focus']},
 ];
 
@@ -1743,12 +1770,14 @@ const WHY={
  pol:['Tiếng loa yếu, rỗng, mất trầm.',['Một loa đấu ngược cực tính','Micro đang hướng về phía loa','MASTER chưa được đưa về 0','Hai loa cùng trở kháng 8Ω']],
  micoff:['Nói vào micro có dây không nghe gì.',['Công tắc micro đang OFF','Micro không dây chưa có pin','Loa đang đấu song song','Echo đang để ở mức cao']],
  spill:['Hình tràn ra ngoài màn, viền sáng thừa trên tường.',['ZOOM quá lớn: thu nhỏ lại hoặc bật MASK','FOCUS chưa chỉnh cho hình rõ nét','KEYSTONE đang lệch hẳn sang một bên','INPUT đang chọn sai cổng tín hiệu vào']],
+ objpress:['Biểu tượng WhiteBoard ở khay chuyển ĐỎ, bút không ăn.',['Có vật đè lên mặt bảng → bỏ vật ra','Cáp VGA máy chiếu chưa vặn vít','Máy tính chọn sai đầu ra âm thanh','Keystone máy chiếu đang lệch']],
+ svcoff:['Không thấy biểu tượng bảng ở khay, bút không ăn.',['Dịch vụ bảng chưa chạy → bật từ Start › HHAP','Máy chiếu đang chọn sai INPUT','Nguồn nuôi của bảng bị lỏng','Vòng ZOOM máy chiếu quá lớn']],
  usbout:['Chạm bút lên bảng không có tác dụng gì.',['Cáp USB bảng → máy tính bị tuột','Máy chiếu đang chọn sai INPUT','Vòng FOCUS máy chiếu chưa chỉnh','Keystone đang lệch một bên']],
  uncalib:['Nét viết hiện lệch khỏi chỗ bút chạm.',['Bảng mất chỉnh chuẩn, cần Calibrate lại','Cáp VGA máy chiếu chưa vặn vít','Máy tính đang để chế độ Extend','Nguồn nuôi của bảng bị lỏng']],
  splitpw:['Cả máy chiếu và tivi đều mất tín hiệu.',['Bộ chia VGA chưa được cấp nguồn','Máy chiếu chọn chế độ Ceiling','Tivi đang bật chế độ MUTE','Laptop chọn đầu ra Line out']],
  echo:['Tiếng nói vọng kéo dài, khó nghe.',['ECHO đang bật cao','BASS đang để thấp','MASTER đang ở 0','Micro chưa đánh dấu']],
 };
-const BRK={usbout:['boardCalib','boardDraw'],uncalib:['boardCalib','boardDraw'],spill:['projImage','pcOnProj','lapOnProj','boardImage','bothImage'],input:['projImage','pcOnProj','lapOnProj','boardImage','bothImage'],winp:['projImage','pcOnProj','lapOnProj','boardImage','bothImage','tvImage'],mount:['projImage','pcOnProj','lapOnProj','boardImage','bothImage'],key:['projImage','pcOnProj','lapOnProj','boardImage','bothImage'],focus:['projImage','pcOnProj','lapOnProj','boardImage','bothImage'],zoom:['projImage','pcOnProj','lapOnProj','boardImage','bothImage'],screw:['projImage','pcOnProj','lapOnProj','boardImage','bothImage','tvImage'],audio:['tvSound','ampMusic'],tvsrc:['tvImage','tvSound','bothImage'],tvmute:['tvSound'],music:['ampMusic'],aim:['micWired','micWireless'],pol:['micWired','micWireless','ampMusic'],micoff:['micWired'],splitpw:['bothImage'],echo:['micWired','micWireless']};
+const BRK={objpress:['boardDraw'],svcoff:['boardDraw'],usbout:['boardCalib','boardDraw'],uncalib:['boardCalib','boardDraw'],spill:['projImage','pcOnProj','lapOnProj','boardImage','bothImage'],input:['projImage','pcOnProj','lapOnProj','boardImage','bothImage'],winp:['projImage','pcOnProj','lapOnProj','boardImage','bothImage','tvImage'],mount:['projImage','pcOnProj','lapOnProj','boardImage','bothImage'],key:['projImage','pcOnProj','lapOnProj','boardImage','bothImage'],focus:['projImage','pcOnProj','lapOnProj','boardImage','bothImage'],zoom:['projImage','pcOnProj','lapOnProj','boardImage','bothImage'],screw:['projImage','pcOnProj','lapOnProj','boardImage','bothImage','tvImage'],audio:['tvSound','ampMusic'],tvsrc:['tvImage','tvSound','bothImage'],tvmute:['tvSound'],music:['ampMusic'],aim:['micWired','micWireless'],pol:['micWired','micWireless','ampMusic'],micoff:['micWired'],splitpw:['bothImage'],echo:['micWired','micWireless']};
 function startIncident(){
  const reset=S.st.goals.filter(g=>LIVE.includes(g)||g==='micWired'||g==='micWireless'||g==='boardCalib'||g==='boardDraw');
  const cand=shuffle(FAULTS.filter(f=>WHY[f.id]&&(BRK[f.id]||[]).some(g=>reset.includes(g))&&f.ok()));

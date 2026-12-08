@@ -159,9 +159,11 @@ body.drawer .side{transform:none}
 .kbc p{margin:2px 0;font-size:12px;color:#3d4450}
 .tag{display:inline-block;font-size:10.5px;padding:1px 7px;border-radius:9px;background:#eef2ff;color:#2b3a8f;margin-right:3px}
 .log li{margin:6px 0;font-size:13px}
-.board{background:#f7f7f2;position:relative;cursor:crosshair}
+.board{background:#f7f7f2;position:relative;cursor:crosshair;user-select:none;-webkit-user-select:none}
 .dot{position:absolute;width:8px;height:8px;border-radius:50%;background:#c0392b;transform:translate(-50%,-50%)}
-.cross{position:absolute;width:22px;height:22px;transform:translate(-50%,-50%);display:flex;align-items:center;justify-content:center;font-weight:700;color:#c0392b;font-size:20px}
+.cross{position:absolute;width:22px;height:22px;transform:translate(-50%,-50%);display:flex;align-items:center;justify-content:center;font-weight:700;color:#c0392b;font-size:20px;z-index:7}
+.cross.big{font-size:34px;width:40px;height:40px;animation:pulse2 .7s infinite alternate;background:#fff8;border-radius:50%}
+.cross.done{color:#16a34a;font-size:16px}
 .cross small{position:absolute;top:18px;font-size:10px}
 .mon{width:250px;height:160px;border:8px solid #222;border-radius:6px;background:#000;position:relative}
 .sel{font-size:12px;padding:3px}
@@ -290,7 +292,36 @@ header{background:var(--deepest)!important}
 .xinfo.empty{text-align:center;color:#4b6b62;padding:30px 16px;font-size:15px}
 .xinfo p{margin:6px 0}.warnp{color:#9a3412}
 .tag.big{font-size:13px;padding:3px 10px;background:var(--lime);color:var(--deepest);font-weight:700}
+
+.crow{display:flex;gap:6px;align-items:center;overflow-x:auto;scrollbar-width:none;flex-basis:100%;padding-bottom:2px}
+.crow::-webkit-scrollbar{display:none}
+.crow>*{flex:none}
+.cabs{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
+.intro{text-align:center}
+.intro .steps{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin:14px 0}
+.intro .stp{background:var(--mint);border-radius:12px;padding:12px 8px;font-size:13px;line-height:1.35}
+.intro .stp b{display:block;font-size:30px;margin-bottom:4px}
+.intro .num{display:inline-block;width:22px;height:22px;border-radius:50%;background:var(--deep);color:var(--lime);font-weight:700;font-size:13px;line-height:22px;margin-bottom:4px}
+.hint{background:#E3EF2622;border:1px dashed var(--lime);border-radius:10px;padding:8px 10px;font-size:13px;color:#fff;margin:0}
 @media (max-width:900px){header h1{display:none}#ws{gap:18px 12px;padding:14px 8px 170px}}
+@media (max-width:700px){
+ .zm,.rot{display:none!important}
+ .coach{padding:6px 8px}
+ .tray{padding:6px 8px}
+ .cabs{flex-wrap:nowrap;overflow-x:auto;scrollbar-width:none;padding-bottom:4px}
+ .cabs::-webkit-scrollbar{display:none}
+ .cab{flex:none;padding:6px 12px;font-size:13px}
+ .legend{flex-wrap:nowrap;overflow-x:auto;scrollbar-width:none}
+ .legend b{flex:none;font-size:11px}
+ #ovwrap{min-height:150px;flex:0 0 150px}
+ #dock{max-height:none;flex:1 1 auto}
+ .dp{flex:1 1 100%}
+ .dports .port{font-size:12px;max-width:110px;padding:9px 8px}
+ .dctl button{padding:9px 12px;font-size:14px}
+ .home{padding:16px 12px}
+ .xinfo{position:static}
+ .modal .m,#modal .m{width:96%;padding:14px}
+}
 </style>
 </head>
 <body>
@@ -299,7 +330,7 @@ header{background:var(--deepest)!important}
   <button class="tab" data-tab="theory">📘 Lý thuyết</button>
   <button class="tab" data-tab="practice">🔧 Thực hành</button>
   <button class="tab" data-tab="ports">🔌 Cổng</button>
-  <span id="timer"></span>
+  <span id="timer"></span><button class="tab" onclick="showIntro(true)" title="Hướng dẫn" style="margin-left:6px;padding:6px 10px">?</button>
 </header>
 <div id="root"></div>
 <div id="modal"><div class="m" id="mbody"></div></div>
@@ -352,6 +383,7 @@ const TH={
  mute:['Tạm tắt hình đúng cách (Bài 4)','Muốn HS không thấy màn: dùng AV MUTE / BLANK hoặc Win + P → PC screen only. Không che ống kính bằng vật (nhiệt rất lớn), không rút nguồn.'],
 };
 
+TH.driver=['Cài driver bảng (Bài 6)','Mỗi bảng có driver riêng, đĩa cài đi kèm hoặc tải từ web nhà sản xuất. Cài thêm phần mềm soạn bài (ActivInspire, IQBoard Software, TeachInfinityPro…). Chưa cài thì máy tính không nhận bút chạm.'];
 TH.mask2=['Viền thừa – MASK','Hình lớn hơn màn, viền sáng tràn ra ngoài: vặn vòng ZOOM nhỏ lại cho vừa, hoặc vào MENU bật MASK để che phần viền thừa.'];
 /* ================= KIẾN THỨC CỔNG ================= */
 const PK={
@@ -494,14 +526,14 @@ const has=id=>S.st.devs.includes(id);
 function initDev(id){
  const st=S.st;
  switch(id){
-  case 'lap':case 'pc':return {on:false,mode:'pc',audio:'speaker',slide:false,media:false,menu:null,driver:false};
+  case 'lap':case 'pc':return {on:false,mode:'pc',audio:'speaker',slide:false,media:false,menu:null,driver:false,installing:0,swOpen:false,detected:false};
   case 'proj':return {mask:false,on:false,warm:false,cool:false,pend:false,cap:true,input:'VGA',install:'FD',keystone:st.mount==='desk'?rnd(4,7):-rnd(3,6),zoom:rnd(25,45),focus:rnd(5,30),ft:rnd(55,80),mute:false,menu:false};
   case 'tv':return {on:false,source:'HDMI1',vol:20,mute:false};
   case 'amp':return {on:false,k:{in1:50,in2:50,in3:30,aux:50,aux2:30,bass:50,treble:50,echo:40,master:45}};
   case 'mic':return {on:false,aim:'gv'};
   case 'wmic':return {bat:false,on:false,aim:'gv'};
   case 'rcv':return {on:false};
-  case 'board':return {calib:false,cidx:-1,dots:[],off:false};
+  case 'board':return {calib:false,cidx:-1,dots:[],strokes:[],cur:null,off:false,tool:'pen',col:'#c0392b'};
   default:return {};
  }
 }
@@ -539,7 +571,7 @@ function showTheory(title,msg,key,act){
 const FIX={lens:['🔘 Tháo nắp thấu kính ngay',"if(D('proj').cap)projCap();closeModal();selectDev('proj')"],nopower:['🔌 Chọn sẵn dây nguồn',"closeModal();selectCable('power')"],ampZero:['🎚 Đưa MASTER về 0',"D('amp').k.master=0;update();closeModal();selectDev('amp')"],ampPower:['🎚 Đưa MASTER về 0',"D('amp').k.master=0;update();closeModal();selectDev('amp')"],input:['📽 Mở máy chiếu',"closeModal();selectDev('proj')"],mount:['📽 Mở máy chiếu',"closeModal();selectDev('proj')"],keystone:['📽 Mở máy chiếu',"closeModal();selectDev('proj')"]};
 const DEVOF={lens:'proj',cooling:'proj',abrupt:'proj',order:'proj',input:'proj',mount:'proj',keystone:'proj',zoomfocus:'proj',mask2:'proj',ampZero:'amp',ampPower:'amp',slow:'amp',echo:'amp',lacxen:'mic',micTest:'mic',tvSource:'tv',calib:'board',board:'board'};
 let MLOCK=false,MQ=[];
-function closeModal(){$('#modal').style.display='none';MLOCK=false;if(MQ.length){const n=MQ.shift();setTimeout(()=>showTheory(...n),120);}}
+function closeModal(){$('#modal').style.display='none';MLOCK=false;if(MQ_PLAN&&S&&S.plan===null){MQ_PLAN=false;setTimeout(askPlan,150);return;}if(MQ.length){const n=MQ.shift();setTimeout(()=>showTheory(...n),120);}}
 function lockModal(){MLOCK=true;}
 let toastT=null;
 function toast(m,ms=2600){if(!m)return;const t=$('#toast');t.textContent=m;t.style.display='block';clearTimeout(toastT);toastT=setTimeout(()=>t.style.display='none',ms);}
@@ -559,7 +591,7 @@ const saveStars=()=>{try{localStorage.setItem('tbdh_stars',JSON.stringify(STARS)
 function selectCable(c){
  if(S.ended)return;
  if(S.pending&&S.pending.cable===c){S.pending=null;}else S.pending={cable:c,first:null};
- renderTray();markPorts();
+ renderTray();renderDock();markPorts();
 }
 function portInfoHTML(pd,pid){
  const k=PK[pd.t==='outlet'?'acin':pd.t];
@@ -581,7 +613,7 @@ function clickPort(pid,ev){
  if(!cab.ends.includes(pd.t)){logErr(pd.t==='vga'||pd.t==='hdmi'?'vgaScrew':'dir',`${cab.n} không vừa cổng <b>${esc(pd.l)}</b> (${PK[pd.t==='outlet'?'acin':pd.t]?PK[pd.t==='outlet'?'acin':pd.t].n:pd.t}). Đầu cáp này dùng cho: ${cab.ends.map(e=>PK[e==='outlet'?'acin':e]?PK[e==='outlet'?'acin':e].n:e).join(' / ')}.`,false);return;}
  const multi=pd.t==='spk'&&pd.dir==='out';
  if(connsAt(pid).length&&!multi){toast('Cổng này đã có dây. Rút dây cũ trước.');return;}
- if(!S.pending.first){S.pending.first=pid;markPorts();renderTray();setStatus(`Đầu 1 → <b>${esc(nameOfPort(pid))}</b>. Chạm thiết bị kia trên bàn → bấm cổng còn lại. <button class="btn sm ghost" onclick="cancelPend()">✕ Huỷ</button>`);return;}
+ if(!S.pending.first){S.pending.first=pid;markPorts();renderTray();renderDock();setStatus(`Đầu 1 → <b>${esc(nameOfPort(pid))}</b>. Chạm thiết bị kia trên bàn → bấm cổng còn lại. <button class="btn sm ghost" onclick="cancelPend()">✕ Huỷ</button>`);return;}
  const a=S.pending.first,b=pid; const pa=portDef(a);
  if(a===b)return;
  const types=[pa.t,pd.t].sort().join(),need=[...cab.ends].sort().join();
@@ -593,7 +625,7 @@ function clickPort(pid,ev){
   S.pending.first=null;markPorts();return;
  }
  addConn(S.pending.cable,a,b,false);
- S.pending=null;renderTray();
+ S.pending=null;renderTray();renderDock();
 }
 let CID=1;
 function addConn(cable,a,b,silent){
@@ -766,14 +798,17 @@ function setAudio(id,a){
  C.audio=a;C.menu=null;update();
 }
 function toggleC(id,f){D(id)[f]=!D(id)[f];update();}
-function boardDriver(id){D(id).driver=true;D(id).menu=null;toast('Đã cài driver + phần mềm bảng tương tác.');update();}
+function boardDriver(id){const C=D(id);if(C.driver||C.installing)return;C.installing=1;C.menu=null;update();
+ const cur=S;let p=0;const t=setInterval(()=>{if(S!==cur){clearInterval(t);return;}p+=25;C.installing=p;if(p>=100){clearInterval(t);C.installing=0;C.driver=true;toast('✓ Đã cài driver + phần mềm bảng (IQBoard / ActivInspire). Biểu tượng 🖊 xuất hiện ở khay.');reward(15);}update();},500);}
+function boardDetected(id){const C=D(id);return !!(C.driver&&peer('board.usb')&&devOf(peer('board.usb'))===id&&powered('board'));}
+function boardSW(id){const C=D(id);if(!C.driver){toast('Chưa cài phần mềm bảng.');return;}C.swOpen=!C.swOpen;C.menu=null;update();}
 function boardCalibStart(id){
  const C=D(id);C.menu=null;
  if(!C.driver){logErr('calib','Chưa cài driver/phần mềm bảng tương tác nên chưa có lệnh Calibrate.',false);update();return;}
  if(!peer('board.usb')||devOf(peer('board.usb'))!==id){logErr('board','Bảng chưa nối USB với máy tính này.',false);update();return;}
  if(!powered('board')){logErr('board','Bảng tương tác chưa cắm nguồn nuôi.',false);update();return;}
  if(projStatus().state!=='img'){logErr('calib','Phải có hình chiếu lên bảng thì mới calibrate được.',false);update();return;}
- D('board').cidx=0;update();
+ const B=D('board');B.cidx=0;B.calib=false;update();toast('Chạm bút vào tâm dấu + số 1 trên bảng.',3000);if(S.sel!=='board')selectDev('board');
 }
 // máy chiếu
 function projPower(){
@@ -848,20 +883,37 @@ function micOn(){D('mic').on=!D('mic').on;update();}
 function rcvOn(){if(!powered('rcv')){logErr('nopower','Bộ thu chưa cắm nguồn (adapter).',false);return;}D('rcv').on=!D('rcv').on;update();}
 let flashT=0;function flashSpk(){flashT=Date.now()+1500;}
 // bảng
+const CAL_PTS=[[10,12],[90,12],[90,88],[10,88]];
+function bxy(ev){const r=ev.currentTarget.getBoundingClientRect();return [(ev.clientX-r.left)/r.width*100,(ev.clientY-r.top)/r.height*100];}
+function boardReady(){const lap=['lap','pc'].find(c=>has(c)&&peer('board.usb')&&devOf(peer('board.usb'))===c);
+ if(projStatus().state!=='img')return 'Bảng chưa có hình chiếu (máy chiếu chưa lên hình).';
+ if(!powered('board'))return 'Bảng chưa cắm nguồn nuôi → không phản hồi.';
+ if(!peer('board.usb'))return 'Bảng chưa nối USB với máy tính → bút chạm không có tác dụng.';
+ if(!lap)return 'USB của bảng chưa cắm vào máy tính đang chiếu.';
+ if(!D(lap).on)return 'Máy tính chưa bật.';
+ if(!D(lap).driver)return 'Máy tính chưa cài driver bảng → không nhận bút.';
+ return null;}
 function boardClick(ev){
- const B=D('board');const r=ev.currentTarget.getBoundingClientRect();
- const x=(ev.clientX-r.left)/r.width*100,y=(ev.clientY-r.top)/r.height*100;
- const ps=projStatus();
- if(B.cidx>=0){const T=[[10,12],[90,12],[90,88],[10,88]][B.cidx];
-  if(Math.hypot(x-T[0],(y-T[1])*0.6)<7){B.cidx++;if(B.cidx>=4){B.cidx=-1;B.calib=true;S.done.boardCalib=true;toast('✓ Calibrate xong.');}}
-  else if(S.mode!=='exam')logErr('calib','Chạm chưa đúng tâm dấu cộng số '+(B.cidx+1)+'. Chạm lần lượt theo thứ tự.',false);
-  update();return;}
- if(ps.state!=='img'){toast('Bảng chưa có hình chiếu.');return;}
- const lap=['lap','pc'].find(c=>has(c)&&peer('board.usb')&&devOf(peer('board.usb'))===c);
- if(!lap||!powered('board')||!D(lap).driver){toast('Bút chạm không có tác dụng: kiểm tra USB, nguồn bảng, driver.');return;}
- if(!B.calib){B.dots.push([x+9,y+7]);if(S.mode!=='exam')logErr('calib','Nét vẽ bị <b>lệch</b> khỏi chỗ bút chạm → cần Calibrate.',false);update();return;}
- B.dots.push([x,y]);if(B.dots.length>=1)S.done.boardDraw=true;update();
+ if(ev.type==='pointerdown'){boardDown(ev);return;}
 }
+function boardDown(ev){
+ const B=D('board');const [x,y]=bxy(ev);
+ if(B.cidx>=0){const T=CAL_PTS[B.cidx];
+  if(Math.hypot(x-T[0],(y-T[1])*0.65)<6){B.cidx++;beep(900,.06);if(B.cidx>=4){B.cidx=-1;B.calib=true;S.done.boardCalib=true;toast('✓ Calibrate xong. Giờ viết thử lên bảng!');reward(30,ev.clientX,ev.clientY);}else toast('Tiếp: chạm dấu + số '+(B.cidx+1),1500);}
+  else if(S.mode!=='exam')toast('Chưa trúng tâm dấu + số '+(B.cidx+1)+'. Chạm đúng tâm, theo thứ tự.',2500);
+  update();return;}
+ const why=boardReady();
+ if(why){if(S.mode!=='exam')toast('🖊 '+why,3500);else toast('Bút không có tác dụng.');return;}
+ const off=B.calib?[0,0]:[8,6];
+ B.cur={pts:[[x+off[0],y+off[1]]],col:B.col,off:!B.calib};
+ B.strokes.push(B.cur);
+ if(!B.calib&&!S.ev.offTold){S.ev.offTold=1;if(S.mode!=='exam')logErr('calib','Nét vẽ bị <b>lệch</b> khỏi chỗ bút chạm → bảng chưa được Calibrate (chỉnh chuẩn).',false);}
+ ev.currentTarget.setPointerCapture(ev.pointerId);update();
+}
+function boardMove(ev){const B=D('board');if(!B.cur)return;const [x,y]=bxy(ev);const off=B.cur.off?[8,6]:[0,0];B.cur.pts.push([x+off[0],y+off[1]]);update();}
+function boardUp(ev){const B=D('board');if(!B.cur)return;const st=B.cur;B.cur=null;if(!st.off&&st.pts.length>=2){if(!S.done.boardDraw){S.done.boardDraw=true;reward(30,ev.clientX,ev.clientY);}}update();}
+function boardClear(){const B=D('board');B.strokes=[];B.dots=[];update();}
+function boardColor(c){D('board').col=c;update();}
 
 /* ================= DỰNG GIAO DIỆN ================= */
 function sockHTML(pd){
@@ -894,7 +946,7 @@ function frontHTML(id){
   case 'mic':return `<div style="display:flex;flex-direction:column;align-items:center;gap:5px;padding-top:6px;height:100%"><div style="width:42px;height:42px;border-radius:50%;background:radial-gradient(#777 1px,transparent 1.5px) 0 0/4px 4px,#333"></div><button class="pbtn" id="MICSW" onclick="micOn()">OFF</button><button class="pbtn" onclick="micSpeak('mic')">🗣 Nói</button><button class="pbtn" onclick="micBlow('mic')">💨 Thổi</button></div>`;
   case 'wmic':return `<div style="display:flex;flex-direction:column;align-items:center;gap:5px;padding-top:6px;height:100%"><div style="width:42px;height:42px;border-radius:50%;background:radial-gradient(#777 1px,transparent 1.5px) 0 0/4px 4px,#333"></div><button class="pbtn" id="WSW" onclick="wmicOn()">OFF</button><button class="pbtn" onclick="micSpeak('wmic')">🗣 Nói</button><button class="pbtn" onclick="micBlow('wmic')">💨 Thổi</button></div>`;
   case 'rcv':return `<div class="panel"><b style="font-size:10px">WIRELESS RECEIVER</b><span class="led" id="LED-rcv"></span><button class="pbtn" onclick="rcvOn()">⏻</button><span style="font-size:8px;opacity:.7">Đặt chỗ "nhìn thấy" micro</span></div>`;
-  case 'board':return `<div class="surf board" id="SURF-board" style="position:absolute;inset:8px" onclick="boardClick(event)"></div>`;
+  case 'board':return `<div class="surf board" id="SURF-board" style="position:absolute;inset:8px;touch-action:none" onpointerdown="boardDown(event)" onpointermove="boardMove(event)" onpointerup="boardUp(event)" onpointercancel="boardUp(event)"></div>`;
   case 'out':return `<div class="panel" style="gap:12px">${pf}</div>`;
   case 'split':return `<div class="plabel">VGA SPLITTER 1 → 2</div><div class="panel" style="padding-top:12px">${pf}<span class="led" id="LED-split"></span></div>`;
  }
@@ -963,10 +1015,10 @@ function osHTML(id){
  let menu='';
  if(C.menu==='winp')menu=`<div class="menu"><b>Win + P – Chiếu</b>${[['pc','PC screen only'],['dup','Duplicate'],['extend','Extend'],['second','Second screen only']].map(([v,l])=>`<label onclick="setMode('${id}','${v}')"><input type="radio" ${C.mode===v?'checked':''}> ${l}</label>`).join('')}</div>`;
  if(C.menu==='audio')menu=`<div class="menu"><b>Thiết bị phát (Output)</b>${outs.map(([v,l])=>`<label onclick="setAudio('${id}','${v}')"><input type="radio" ${C.audio===v?'checked':''}> ${l}</label>`).join('')}</div>`;
- if(C.menu==='board')menu=`<div class="menu"><b>Bảng tương tác</b><div class="row" style="margin-top:3px"><button class="btn sm" onclick="boardDriver('${id}')">Cài driver + phần mềm</button><button class="btn sm" onclick="boardCalibStart('${id}')">Chuột phải → Calibrate</button></div></div>`;
+ if(C.menu==='board'){const det=boardDetected(id);menu=C.driver?`<div class="menu"><b>🖊 ${det?'IQBoard – đã nhận bảng':'IQBoard – chưa phát hiện bảng'}</b>${det?'':'<div style="color:#b91c1c;font-size:11px">Kiểm tra cáp USB và nguồn của bảng</div>'}<div class="row" style="margin-top:4px"><button class="btn sm" onclick="boardCalibStart('${id}')">Calibrate (chỉnh chuẩn)</button><button class="btn sm ghost" onclick="boardSW('${id}')">${C.swOpen?'Đóng':'Mở'} phần mềm bảng</button></div></div>`:`<div class="menu"><b>💿 Đĩa cài kèm bảng (hoặc tải từ web hãng)</b>${C.installing?`<div style="margin-top:4px">Đang cài driver… ${C.installing}%<div style="height:6px;background:#ddd;border-radius:3px"><div style="width:${C.installing}%;height:100%;background:#076653;border-radius:3px"></div></div></div>`:`<div class="row" style="margin-top:4px"><button class="btn sm" onclick="boardDriver('${id}')">Cài driver + phần mềm bảng</button></div>`}</div>`;}
  const dim=C.mode==='second'?`<div class="osdim">Màn máy tính đã tắt (Second screen only)</div>`:'';
- const wall=C.slide?`<div style="background:#fff;color:#1f6feb;height:100%;padding:4px;font-weight:600">Bài 4: Máy chiếu…</div>`:`<div>🗂 Desktop</div>`;
- const bd=has('board')?`<button onclick="compMenu('${id}','board')">🖊 Bảng TT</button>`:'';
+ const wall=C.swOpen&&C.driver?`<div style="background:#fff;color:#1f2328;height:100%;padding:4px;font-size:9px"><b style="color:#076653">🖊 IQBoard Software</b> – bảng trắng · bút · màu · lưu file<div style="margin-top:3px;height:60%;border:1px dashed #aaa;border-radius:4px"></div></div>`:C.slide?`<div style="background:#fff;color:#1f6feb;height:100%;padding:4px;font-weight:600">Bài 4: Máy chiếu…</div>`:`<div>🗂 Desktop</div>`;
+ const bd=has('board')?`<button onclick="compMenu('${id}','board')" style="${C.driver?'background:#E3EF26':''}">${C.driver?'🖊 IQBoard':'💿 Cài bảng TT'}</button>`:'';
  return `<div class="os">${dim}<div class="wall">${wall}${C.media?'<div style="position:absolute;right:4px;top:4px">♫ đang phát</div>':''}</div>${menu}<div class="bar"><button onclick="compMenu('${id}','winp')">⊞ + P</button><button onclick="compMenu('${id}','audio')">🔊 ${({speaker:'Loa máy',hdmi:'HDMI',line:'Line out'})[C.audio]}</button><button onclick="toggleC('${id}','slide')">📊 ${C.slide?'Đóng':'Mở'} slide</button><button onclick="toggleC('${id}','media')">${C.media?'⏸ Dừng':'▶ Phát'} nhạc/video</button>${bd}</div></div>`;
 }
 const LAST={};
@@ -987,8 +1039,9 @@ function update(){
   const target=has('board')?'SURF-board':'SURF-scr';
   let h=projSurfHTML(ps);
   if(has('board')){const B=D('board');
-   if(B.cidx>=0)h=`<div class="img" style="background:#fff"></div>`+[[10,12],[90,12],[90,88],[10,88]].map((t,i)=>i===B.cidx?`<div class="cross" style="left:${t[0]}%;top:${t[1]}%">+<small>${i+1}</small></div>`:'').join('');
-   h+=B.dots.map(d=>`<div class="dot" style="left:${d[0]}%;top:${d[1]}%"></div>`).join('');}
+   if(B.cidx>=0)h=`<div class="img" style="background:#fff;flex-direction:column;color:#076653;font-size:.75em"><b>Calibrate</b>Chạm vào tâm dấu + số ${B.cidx+1}</div>`+CAL_PTS.map((t,i)=>i===B.cidx?`<div class="cross big" style="left:${t[0]}%;top:${t[1]}%">+<small>${i+1}</small></div>`:i<B.cidx?`<div class="cross done" style="left:${t[0]}%;top:${t[1]}%">✓</div>`:'').join('');
+   const strokes=B.strokes.length?`<svg viewBox="0 0 100 100" preserveAspectRatio="none" style="position:absolute;inset:0;width:100%;height:100%;pointer-events:none;z-index:6">${B.strokes.map(st=>st.pts.length>1?`<polyline points="${st.pts.map(p=>p[0].toFixed(1)+','+p[1].toFixed(1)).join(' ')}" fill="none" stroke="${st.col}" stroke-width="${st.off?1.2:1.4}" stroke-linecap="round" stroke-linejoin="round" vector-effect="non-scaling-stroke" style="stroke-width:${st.off?3:4}px" opacity="${st.off?.75:1}"/>`:`<circle cx="${st.pts[0][0]}" cy="${st.pts[0][1]}" r="1" fill="${st.col}"/>`).join('')}</svg>`:'';
+   h+=strokes;}
   setHTML(target,h);
  }
  // tivi
@@ -1044,10 +1097,11 @@ function stepsFor(){
   if(st.goals.includes('tvSound'))out.push(['Tiếng: '+(has('pc')?'3.5mm Line out → AUDIO IN (PC)':'đầu ra HDMI')+', phát',()=>S.done.tvSound]);
  }
  if(has('board')){
-  out.push(['Bảng: nguồn + USB',()=>powered('board')&&!!peer('board.usb')]);
-  out.push(['Cài driver bảng',()=>['lap','pc'].some(c=>has(c)&&D(c).driver)]);
-  out.push(['Calibrate 4 dấu cộng',()=>S.done.boardCalib]);
-  out.push(['Viết thử lên bảng',()=>S.done.boardDraw]);
+  out.push(['Bảng: cắm nguồn nuôi',()=>powered('board')]);
+  out.push(['Bảng: cáp USB → máy tính',()=>!!peer('board.usb')]);
+  out.push(['Máy tính: 💿 cài driver + phần mềm bảng',()=>['lap','pc'].some(c=>has(c)&&D(c).driver)]);
+  out.push(['🖊 IQBoard › Calibrate, chạm 4 dấu +',()=>S.done.boardCalib]);
+  out.push(['Kéo bút viết thử lên bảng',()=>S.done.boardDraw]);
  }
  if(has('amp')){
   out.push(['MASTER về 0',()=>D('amp').k.master===0||D('amp').on]);
@@ -1086,8 +1140,8 @@ function renderSide(){
 }
 let DRAGGED=false;
 function devClick(e,id){if(e.target.closest('.port,button,input,select,label'))return;if(DRAGGED){DRAGGED=false;return;}selectDev(id);}
-function selectDev(id){S.sel=id;$('#dock').classList.remove('min');renderDock();}
-function fit(){const w=$('#ovwrap'),ws=$('#ws'),sz=$('#ovsize');if(!w||!ws||!S)return;const W=1180;const s=S.zoom||Math.max(.3,Math.min(1,(w.clientWidth-8)/W));S.scale=s;ws.style.transform=`scale(${s})`;sz.style.width=W*s+'px';sz.style.height=ws.offsetHeight*s+'px';}
+function selectDev(id){S.sel=id;$('#dock').classList.remove('min');renderDock();const el=$('#DEV-'+id),w=$('#ovwrap');if(el&&w){const r=el.getBoundingClientRect(),wr=w.getBoundingClientRect();w.scrollBy({left:(r.left+r.width/2)-(wr.left+wr.width/2),behavior:'smooth'});}}
+function fit(){const w=$('#ovwrap'),ws=$('#ws'),sz=$('#ovsize');if(!w||!ws||!S)return;const W=1180;const minS=innerWidth<700?.55:.3;const s=S.zoom||Math.max(minS,Math.min(1,(w.clientWidth-8)/W));S.scale=s;ws.style.transform=`scale(${s})`;sz.style.width=W*s+'px';sz.style.height=ws.offsetHeight*s+'px';}
 function zoomBy(d){S.zoom=d===0?null:Math.max(.3,Math.min(1.5,(S.zoom||S.scale||1)+d*.15));fit();}
 addEventListener('resize',()=>{if(MODE==='station')fit();});
 function pmenuHTML(tag){return `<b>MENU máy chiếu</b><div style="margin-top:4px">Lắp đặt (Installation):</div><div class="row">${['FD','FC','RD','RC'].map(v=>`<label><input type="radio" name="inst-${tag}" value="${v}" onchange="projInstall('${v}')"> ${({FD:'Front – Desk',FC:'Front – Ceiling',RD:'Rear – Desk',RC:'Rear – Ceiling'})[v]}</label>`).join('')}</div><div class="row" style="margin-top:6px">Keystone: <button class="btn sm ghost" onclick="projKey(-1)">◄</button><b class="ksv">0</b><button class="btn sm ghost" onclick="projKey(1)">►</button></div><div class="row" style="margin-top:6px">Mask (che viền thừa): <b class="maskv">TẮT</b><button class="btn sm ghost" onclick="projMaskT()">Bật/tắt</button></div>`;}
@@ -1095,14 +1149,14 @@ function controlsHTML(id){
  const m=M(id);
  switch(m.cls){
   case 'comp':return `<div class="surf dscr" id="DSURF-${id}"></div><div class="dctl" style="margin-top:6px"><button class="pw" onclick="compPower('${id}')">⏻ Nguồn máy tính</button></div>`;
-  case 'proj':return `<div class="dctl"><button class="pw" onclick="projPower()">⏻ POWER</button><button onclick="projCap()">🔘 Nắp</button><button onclick="projInput()">INPUT</button><button onclick="projMenu()">MENU</button><button onclick="projKey(-1)">KEY ◄</button><button onclick="projKey(1)">KEY ►</button><button onclick="projMute()">AV MUTE</button></div><div class="dctl" style="margin-top:8px"><b style="font-size:12px;color:#E3EF26">Vòng:</b><label>ZOOM <input type="range" min="0" max="100" data-b="zoom" oninput="projRing('zoom',this.value)"></label><label>FOCUS <input type="range" min="0" max="100" data-b="focus" oninput="projRing('focus',this.value)"></label></div><div class="pmenu dmenu" style="display:none">${pmenuHTML('dk')}</div><div class="dstat" id="DSTAT-proj"></div><div class="muted2" style="margin-top:8px">Xem trước ${has('board')?'bảng tương tác':'màn chiếu'}:</div><div class="surf dscr" id="D${has('board')?'SURF-board':'SURF-scr'}" style="max-width:300px;background:#e8e8e3;border-color:#f4f4f0" ${has('board')?'onclick="boardClick(event)"':''}></div>`;
+  case 'proj':return `<div class="dctl"><button class="pw" onclick="projPower()">⏻ POWER</button><button onclick="projCap()">🔘 Nắp</button><button onclick="projInput()">INPUT</button><button onclick="projMenu()">MENU</button><button onclick="projKey(-1)">KEY ◄</button><button onclick="projKey(1)">KEY ►</button><button onclick="projMute()">AV MUTE</button></div><div class="dctl" style="margin-top:8px"><b style="font-size:12px;color:#E3EF26">Vòng:</b><label>ZOOM <input type="range" min="0" max="100" data-b="zoom" oninput="projRing('zoom',this.value)"></label><label>FOCUS <input type="range" min="0" max="100" data-b="focus" oninput="projRing('focus',this.value)"></label></div><div class="pmenu dmenu" style="display:none">${pmenuHTML('dk')}</div><div class="dstat" id="DSTAT-proj"></div><div class="muted2" style="margin-top:8px">Xem trước ${has('board')?'bảng tương tác':'màn chiếu'}:</div><div class="surf dscr" id="D${has('board')?'SURF-board':'SURF-scr'}" style="max-width:300px;background:#e8e8e3;border-color:#f4f4f0" ${has('board')?'style="touch-action:none" onpointerdown="boardDown(event)" onpointermove="boardMove(event)" onpointerup="boardUp(event)"':''}></div>`;
   case 'tv':return `<div class="surf dscr" id="DSURF-tv"></div><div class="dctl" style="margin-top:6px"><button class="pw" onclick="tvPower()">⏻ POWER</button><button onclick="tvSource()">INPUT</button><button onclick="tvVol(-5)">VOL −</button><button onclick="tvVol(5)">VOL +</button><button onclick="tvMute()">MUTE</button></div><div class="dstat" id="DSTAT-tv"></div>`;
   case 'amp':return `<div class="dctl">${m.knobs.map(([k,l])=>`<label style="flex-direction:column;align-items:flex-start;gap:0"><b style="font-size:11px">${l} · <span data-v="k-${k}"></span></b><input type="range" min="0" max="100" data-b="k-${k}" onchange="ampKnob('${k}',this.value)"></label>`).join('')}</div><div class="dctl" style="margin-top:8px"><button class="pw" onclick="ampPower()">⏻ POWER tăng âm</button></div><div class="dstat" id="DSTAT-amp"></div>`;
   case 'spk':return `<div class="dstat" id="DSTAT-${id}"></div><p class="muted2">Đấu dây đỏ vào cọc (+), dây đen vào cọc (−).</p>`;
   case 'mic':return `<div class="dctl"><button onclick="micOn()">Công tắc ON/OFF</button><button onclick="micSpeak('mic')">🗣 Nói "alô alô"</button><button onclick="micBlow('mic')">💨 Thổi / gõ thử</button><label>Hướng <select data-b="aim-mic" onchange="micAim('mic',this.value)"><option value="gv">về miệng GV</option><option value="loa">về phía loa</option></select></label></div><div class="dstat" id="DSTAT-mic"></div>`;
   case 'wmic':return `<div class="dctl"><button onclick="wmicBat()">🔋 Lắp / tháo pin</button><button onclick="wmicOn()">Công tắc ON/OFF</button><button onclick="micSpeak('wmic')">🗣 Nói "alô alô"</button><button onclick="micBlow('wmic')">💨 Thổi / gõ thử</button><label>Hướng <select data-b="aim-wmic" onchange="micAim('wmic',this.value)"><option value="gv">về miệng GV</option><option value="loa">về phía loa</option></select></label></div><div class="dstat" id="DSTAT-wmic"></div>`;
   case 'rcv':return `<div class="dctl"><button class="pw" onclick="rcvOn()">⏻ Bộ thu</button></div><div class="dstat" id="DSTAT-rcv"></div>`;
-  case 'board':return `<div class="surf board dscr" id="DSURF-board" onclick="boardClick(event)" style="background:#f7f7f2;border-color:#ddd"></div><div class="dstat" id="DSTAT-board"></div>`;
+  case 'board':{const B=D('board');return `<div class="hint" style="margin-bottom:8px">Bảng = mặt chiếu + cảm ứng. Viết bằng cách <b>kéo ngón tay / chuột</b> trên bảng dưới đây.</div><div class="surf board dscr" id="DSURF-board" style="background:#f7f7f2;border-color:#ddd;max-width:560px;touch-action:none;cursor:crosshair" onpointerdown="boardDown(event)" onpointermove="boardMove(event)" onpointerup="boardUp(event)" onpointercancel="boardUp(event)"></div><div class="dctl" style="margin-top:8px"><span style="font-size:12px">Bút:</span>${['#c0392b','#1f6feb','#111','#16a34a'].map(c=>`<button onclick="boardColor('${c}')" style="width:30px;height:30px;border-radius:50%;background:${c};border:3px solid ${B.col===c?'#E3EF26':'transparent'};padding:0"></button>`).join('')}<button onclick="boardClear()">🧽 Xoá bảng</button></div><div class="dstat" id="DSTAT-board"></div>`;}
   case 'scr':return `<div class="surf dscr" id="DSURF-scr" style="background:#e8e8e3;border-color:#f4f4f0"></div>`;
   default:return `<div class="dstat" id="DSTAT-${id}"></div>`;
  }
@@ -1114,7 +1168,8 @@ function renderDock(){
  if(!id){dk.innerHTML='<div class="dhead">👆 Chạm vào một thiết bị trên bàn để phóng to và thao tác</div>';return;}
  const m=M(id);const ports=m.ports.map(p=>portHTML(id,p,true)).join('');
  const chips=S.st.devs.map(d=>`<button class="dchip ${d===id?'on':''}" onclick="selectDev('${d}')">${DSHORT[d]||M(d).n}</button>`).join('');
- dk.innerHTML=`<div class="dchips">${chips}</div><div class="dhead"><b>🔍 ${m.n}</b><span style="margin-left:auto"><button class="cbtn alt sm" onclick="this.closest('#dock').classList.toggle('min')">▾ Thu / mở</button></span></div><div class="dbody"><div class="dp"><h4>Điều khiển</h4>${controlsHTML(id)}</div>${ports?`<div class="dp"><h4>Cổng kết nối${m.backLabel?' · '+m.backLabel:''}</h4><div class="dports">${ports}</div></div>`:''}</div>`;
+ const hint=S.pending?(S.pending.first?`<div class="hint">2️⃣ Đầu 1 đã cắm. Giờ chọn <b>máy kia</b> ở hàng chip trên, rồi bấm cổng còn lại.</div>`:`<div class="hint">1️⃣ Đang cầm <b>${CABLES[S.pending.cable].n}</b>. Bấm vào cổng đang nhấp nháy xanh.</div>`):(ports&&!S.conns.some(c=>devOf(c.a)===id||devOf(c.b)===id)?`<div class="hint">👇 Chọn một dây ở <b>khay dây</b> dưới cùng, rồi bấm cổng trên máy này.</div>`:'');
+ dk.innerHTML=`<div class="dchips">${chips}</div><div class="dhead"><b>🔍 ${m.n}</b><span style="margin-left:auto"><button class="cbtn alt sm" onclick="this.closest('#dock').classList.toggle('min')">▾ Thu / mở</button></span></div><div class="dbody">${hint?`<div style="flex-basis:100%">${hint}</div>`:''}${(()=>{const ctl=`<div class="dp"><h4>Điều khiển</h4>${controlsHTML(id)}</div>`;const pp=ports?`<div class="dp"><h4>Cổng kết nối${m.backLabel?' · '+m.backLabel:''}</h4><div class="dports">${ports}</div></div>`:'';return S.pending?pp+ctl:ctl+pp;})()}</div>`;
  document.querySelectorAll('.dev').forEach(d=>d.classList.toggle('selected',d.id==='DEV-'+id));
  markPorts();update();setTimeout(fit,30);
 }
@@ -1133,7 +1188,7 @@ function statText(id){
  if(id==='mic'){const m=D('mic');return `Công tắc ${m.on?'ON':'OFF'} · hướng ${m.aim==='gv'?'về GV':'về LOA'} · ${peer('mic.xlr')?'đã cắm vào tăng âm':'chưa cắm'}`;}
  if(id==='wmic'){const w=D('wmic');return `Pin: ${w.bat?'đã lắp':'chưa lắp'} · ${w.on?'ON':'OFF'} · hướng ${w.aim==='gv'?'về GV':'về LOA'}`;}
  if(id==='rcv')return `${D('rcv').on&&powered('rcv')?'Đang bật':'Đang tắt'}${powered('rcv')?'':' · chưa cắm adapter'} · ${peer('rcv.out')?'đã nối vào tăng âm':'chưa nối ra tăng âm'}`;
- if(id==='board'){const lp=['lap','pc'].find(c=>has(c));return `Nguồn: ${powered('board')?'có':'chưa'} · USB: ${peer('board.usb')?'đã nối':'chưa'} · Driver: ${lp&&D(lp).driver?'đã cài':'chưa'} · ${D('board').calib?'đã calibrate':'chưa calibrate'}`;}
+ if(id==='board'){const lp=['lap','pc'].find(c=>has(c));const w=boardReady();return (w?'⚠ '+w:'🟢 Bảng sẵn sàng')+` · ${D('board').calib?'đã calibrate':'CHƯA calibrate'}`;}
  if(id==='split')return powered('split')?'Đã cấp nguồn':'Chưa cấp nguồn (bộ chia cần adapter)';
  if(id==='out')return 'Ổ điện: cắm dây nguồn các thiết bị vào đây';
  return '';
@@ -1147,6 +1202,7 @@ function renderCoach(){
  h+=`<span class="xp">⭐ ${S.xp||0} XP${(S.combo||0)>=2?' · 🔥x'+S.combo:''}</span>`;
  h+=`<button class="cbtn alt" onclick="${S.ended?'goHome()':'finish()'}">${S.ended?'← Phòng':S.mode==='exam'?'🏁 Nộp':'🏁 Xong'}</button>`;if(!S.ended)h+=`<button class="cbtn alt" onclick="quitRoom()" title="Rời phòng">✕</button>`;
  h+=`<span class="zm"><button onclick="zoomBy(-1)" title="Thu nhỏ bàn">−</button><button onclick="zoomBy(0)" title="Vừa khung">⤢</button><button onclick="zoomBy(1)" title="Phóng to bàn">+</button></span>`;
+ h=`<div class="crow">${h}</div>`;
  if(S.phase==='incident'){if(S.mode==='practice')h+=`<button class="cbtn alt" onclick="faultHint()">💡 Gợi ý</button>`;h+=`<div class="next" style="color:#fecaca!important">🚨 Tình huống: ${S.faults.map(f=>WHY[f.id][0]).join(' · ')}</div>`;}
  else if(S.phase==='shutdown'&&S.mode==='practice'){const st=stepsFor();let nx=null;for(const [t,f] of st){let ok=false;try{ok=f();}catch(e){}if(!ok){nx=t;break;}}h+=`<div class="next">👉 Kết thúc buổi: ${nx||'tắt hệ thống đúng quy trình'}</div>`;}
  else if(S.mode==='practice'){const st=stepsFor();let nx=null;for(const [t,f] of st){let ok=false;try{ok=f();}catch(e){}if(!ok){nx=t;break;}}const dv=nx&&(/máy chiếu|nắp|INPUT|KEYSTONE|ZOOM|Installation|POWER 2/.test(nx)?'proj':/tăng âm|MASTER|loa|micro|AUX|MUSIC/.test(nx)?'amp':/tivi/.test(nx)?'tv':/Win|máy tính|đầu ra/.test(nx)?['lap','pc'].find(has):/Bảng|bảng|driver/.test(nx)?'board':null);const pend=S.st.goals.find(x=>!S.done[x]&&!/Shutdown|Battery/.test(x));const miss=pend&&goalDiag(pend).find(([t,o])=>!o);if(pend&&miss&&S.phase==='build'&&(!nx||/^B6|Kết thúc/.test(nx)))h+=`<div class="next" style="color:#fde68a!important;cursor:pointer" onclick="showDiag('${pend}')">⚠ Chưa đạt: ${miss[0]}</div>`;if(!(pend&&miss&&S.phase==='build'&&(!nx||/^B6|Kết thúc/.test(nx))))h+=`<div class="next">👉 ${nx||'Xong các bước 🎉'}${dv&&has(dv)?` <button class="cbtn sm" onclick="selectDev('${dv}')">Mở</button>`:''}</div>`;}
@@ -1164,10 +1220,10 @@ function renderTray(){
  Object.entries(CABLES).forEach(([k,c])=>{if(c.ends.every(e=>all.includes(e)))need.add(k);});
  // thêm vài dây gây nhiễu để luyện chọn đúng
  ['vga','hdmi','a35','a35rca'].forEach(k=>need.add(k));
- t.innerHTML=`<div class="legend" style="flex-basis:100%"><b><i style="background:var(--vid)"></i>Hình</b><b><i style="background:var(--aud)"></i>Tiếng</b><b><i style="background:var(--spk)"></i>Loa</b><b><i style="background:var(--pow)"></i>Nguồn</b><b><i style="background:var(--dat)"></i>Dữ liệu</b></div><b style="font-size:12px">Khay dây:</b>`+[...need].map(k=>`<button class="cab ${S.pending&&S.pending.cable===k?'sel':''}" onclick="selectCable('${k}')"><i style="background:${CABLES[k].col}"></i>${CABLES[k].n}</button>`).join('')+`<span id="status"></span>`;
+ t.innerHTML=`<div class="legend" style="flex-basis:100%"><b><i style="background:var(--vid)"></i>Hình</b><b><i style="background:var(--aud)"></i>Tiếng</b><b><i style="background:var(--spk)"></i>Loa</b><b><i style="background:var(--pow)"></i>Nguồn</b><b><i style="background:var(--dat)"></i>Dữ liệu</b></div><b style="font-size:12px">Khay dây:</b>`+`<div class="cabs" style="flex:1;min-width:0">`+[...need].map(k=>`<button class="cab ${S.pending&&S.pending.cable===k?'sel':''}" onclick="selectCable('${k}')"><i style="background:${CABLES[k].col}"></i>${CABLES[k].n}</button>`).join('')+`</div><span id="status" style="flex-basis:100%"></span>`;
  if(S.pending)setStatus((S.pending.first?'Đầu 1 đã cắm. Chạm thiết bị kia trên bàn → bấm cổng còn lại.':`Đang cầm <b>${CABLES[S.pending.cable].n}</b>: bấm cổng thứ nhất.`)+` <button class="btn sm ghost" onclick="cancelPend()">✕ Huỷ</button>`);
 }
-function cancelPend(){if(S.pending&&S.pending.first){toast('Đã huỷ, rút đầu dây vừa cắm.');}S.pending=null;renderTray();markPorts();setStatus('');}
+function cancelPend(){if(S.pending&&S.pending.first){toast('Đã huỷ, rút đầu dây vừa cắm.');}S.pending=null;renderTray();renderDock();markPorts();setStatus('');}
 function setStatus(h){const s=$('#status');if(s)s.innerHTML=h;}
 function markPorts(){
  document.querySelectorAll('.port').forEach(el=>{
@@ -1199,6 +1255,19 @@ function hidePop(){$('#pop').style.display='none';}
 document.addEventListener('click',e=>{if(!e.target.closest('#pop')&&!e.target.closest('.port'))hidePop();});
 document.addEventListener('keydown',e=>{if(e.key==='Escape'&&S){S.pending=null;renderTray();markPorts();hidePop();closeModal();}});
 
+/* ================= HƯỚNG DẪN LẦN ĐẦU ================= */
+function showIntro(force){
+ let seen=false;try{seen=localStorage.getItem('tbdh_intro')==='1';}catch(e){}
+ if(seen&&!force)return false;
+ lockModal();
+ $('#mbody').innerHTML=`<div class="intro"><h3 style="margin:0">Cách chơi trong 10 giây</h3>
+ <div class="steps"><div class="stp"><span class="num">1</span><b>🧵</b>Chọn một <b style="font-size:13px;display:inline">dây</b> ở khay dưới cùng</div><div class="stp"><span class="num">2</span><b>🔌</b>Bấm <b style="font-size:13px;display:inline">cổng</b> trên máy (cổng nhấp nháy xanh là cắm được)</div><div class="stp"><span class="num">3</span><b>🔁</b>Chọn <b style="font-size:13px;display:inline">máy kia</b> ở hàng chip, bấm cổng còn lại</div></div>
+ <div class="steps"><div class="stp"><b>📋</b>Bước tiếp theo luôn hiện ở thanh xanh trên cùng</div><div class="stp"><b>⚠️</b>Làm sai sẽ được nhắc kèm lý thuyết, không sợ hỏng</div><div class="stp"><b>🏁</b>Lắp chạy xong máy sẽ "hỏng" cho bạn sửa, rồi bấm Xong</div></div>
+ <p class="muted" style="font-size:12.5px">Mẹo: bấm vào một cổng đã cắm để vặn vít hoặc rút dây. Bấm dấu <b>?</b> góc trên để xem lại hướng dẫn này.</p>
+ <button class="btn lime big" onclick="try{localStorage.setItem('tbdh_intro','1')}catch(e){};closeModal()">Đã hiểu, bắt đầu!</button></div>`;
+ $('#modal').style.display='flex';return true;
+}
+
 /* ================= TRẠM: DỰNG, KẾT THÚC ================= */
 function buildStation(){
  MODE='station';Object.keys(LAST).forEach(k=>delete LAST[k]);
@@ -1206,8 +1275,9 @@ function buildStation(){
  $('#root').innerHTML=`<div class="layout"><div id="scrim" onclick="drawer(false)"></div><aside class="side" id="side"></aside><main class="main" id="main"><div class="coach" id="coach"></div><div id="ovwrap"><div id="ovsize"><div id="ws"><svg id="wires"></svg>${S.st.devs.map(devCard).join('')}</div></div></div><div id="dock"></div><div class="tray" id="tray"></div></main></div>`;
  enableDrag();renderTray();renderDock();markPorts();update();setTimeout(fit,50);
  if(!raf)loop();
- if(S.plan===null)askPlan();
+ if(S.plan===null){if(!showIntro(false))askPlan();else MQ_PLAN=true;}
 }
+let MQ_PLAN=false;
 function askPlan(){
  lockModal();const p=S.st.plan;const order=shuffle(p.o.map((t,i)=>({t,i})));
  $('#mbody').innerHTML=`<h3>Chọn phương án kết nối tối ưu</h3><p>${p.q}</p>${order.map(o=>`<button class="opt" data-i="${o.i}" onclick="answerPlan(this,${o.i})">${esc(o.t)}</button>`).join('')}<div id="planE"></div>`;
@@ -1272,7 +1342,7 @@ const SOL={
   st:()=>{Object.assign(D('proj'),{on:true,cap:false,input:'HDMI',install:'FD',keystone:0,zoom:80});D('proj').focus=D('proj').ft;const A=D('amp');A.on=true;A.k.master=50;A.k.echo=0;Object.assign(D('lap'),{on:true,mode:'dup',audio:'line',media:true,slide:true});},
   text:['Hình: HDMI (hoặc VGA) laptop → máy chiếu; làm đủ 6 bước máy chiếu.','Tiếng: cáp 3.5mm → RCA từ tai nghe laptop → MUSIC IN tăng âm; đấu 2 loa.','MASTER về 0 khi cắm và khi bật/tắt tăng âm; ECHO về 0.','Laptop: Win + P Duplicate; đầu ra âm thanh Tai nghe/Line out (không chọn HDMI, vì tiếng sẽ vào máy chiếu).','Tắt: tăng âm (MASTER 0 → tắt), máy chiếu (POWER 2 lần → làm mát → rút nguồn).']},
  s9:{w:[['power','proj.ac','out.s1'],['power','board.ac','out.s2'],['vga','lap.vga','proj.vga'],['usb','lap.usb','board.usb']],
-  st:()=>{Object.assign(D('proj'),{on:true,cap:false,input:'VGA',install:'FC',keystone:0,zoom:80});D('proj').focus=D('proj').ft;Object.assign(D('lap'),{on:true,mode:'dup',driver:true,slide:true});},
+  st:()=>{Object.assign(D('proj'),{on:true,cap:false,input:'VGA',install:'FC',keystone:0,zoom:80});D('proj').focus=D('proj').ft;Object.assign(D('lap'),{on:true,mode:'dup',driver:true,slide:true});D('board').calib=true;},
   text:['Cắm nguồn máy chiếu và bảng tương tác.','Laptop → máy chiếu: VGA (vặn vít) hoặc HDMI. Laptop → bảng: cáp USB A–B.','Máy chiếu: tháo nắp, POWER, INPUT, Front – Ceiling, Keystone/Zoom/Focus cho hình vừa khít bảng.','Laptop: cài driver/phần mềm bảng; Win + P Duplicate.','Chuột phải biểu tượng phần mềm bảng → Calibrate → chạm lần lượt các dấu cộng.','Viết thử lên bảng.']},
  s10:{w:[['power','proj.ac','out.s1'],['power','tv.ac','out.s2'],['power','split.ac','out.s3'],['vga','lap.vga','split.in'],['vga','split.o1','proj.vga'],['vga','split.o2','tv.vga']],
   st:()=>{Object.assign(D('proj'),{on:true,cap:false,input:'VGA',install:'FD',keystone:0,zoom:80});D('proj').focus=D('proj').ft;D('tv').on=true;D('tv').source='RGB';Object.assign(D('lap'),{on:true,mode:'dup',slide:true});},
@@ -1295,6 +1365,8 @@ const FAULTS=[
  {id:'spill',l:'Hình tràn ra ngoài màn (Zoom quá lớn, chưa Mask)',ok:()=>has('proj'),f:()=>{const p=D('proj');p.zoom=97;p.mask=false;},th:'mask2'},
  {id:'zoom',l:'Hình quá nhỏ (Zoom chưa chỉnh)',ok:()=>has('proj'),f:()=>{D('proj').zoom=30;},th:'zoomfocus'},
  {id:'splitpw',l:'Bộ chia VGA chưa cấp nguồn',ok:()=>has('split'),f:()=>{S.conns=S.conns.filter(c=>c.a!=='split.ac');},th:'splitter'},
+ {id:'usbout',l:'Cáp USB của bảng bị tuột',ok:()=>has('board')&&!!peer('board.usb'),f:()=>{S.conns=S.conns.filter(c=>c.a!=='board.usb'&&c.b!=='board.usb');D('board').calib=false;S.done.boardCalib=false;S.done.boardDraw=false;},th:'board'},
+ {id:'uncalib',l:'Bảng bị mất chỉnh chuẩn (nét viết lệch)',ok:()=>has('board'),f:()=>{D('board').calib=false;S.done.boardCalib=false;S.done.boardDraw=false;S.ev.offTold=0;},th:'calib'},
  {id:'echo',l:'ECHO đang bật to',ok:()=>has('mic')&&S.ampModel==='ampE',f:()=>{D('amp').k.echo=70;},th:'echo'},
 ];
 function setupFault(stId){
@@ -1326,8 +1398,8 @@ function goalDiag(g){
   case 'tvSound':{const t=D('tv'),ts=tvStatus();return [['Tivi có hình',ts.state==='img'],['Máy tính đang phát nhạc/video',C.some(c=>c.media)],[ts.kind==='vga'?'Cáp 3.5mm Line out → AUDIO IN (PC), đầu ra "Line out"':'Đầu ra âm thanh máy tính là HDMI',tvAudio()||(t.mute||t.vol<=0)],['Tivi không MUTE, VOL > 0',!t.mute&&t.vol>0],['Không cắm tai nghe/AUDIO OUT của tivi sang tăng âm',!tvOutToAmp()]];}
   case 'ampMusic':{const A=D('amp'),sw=spkWiring();return [['Tăng âm cắm nguồn, đã bật',A.on&&powered('amp')],['MASTER > 0',A.k.master>0],['Có cáp âm thanh vào AUX / MUSIC IN',['aux','aux2'].some(k=>peer('amp.'+k))],['Núm AUX / MUSIC > 0',['aux','aux2'].some(k=>peer('amp.'+k)&&A.k[k]>0)],['Máy tính (hoặc tivi) đang phát, đầu ra đúng',['aux','aux2'].some(k=>lineActive(k))],['2 loa: mỗi kênh một loa, đỏ (+) đen (−)',sw.both]];}
   case 'micWired':case 'micWireless':{const A=D('amp'),sw=spkWiring();const w=g==='micWireless';return [['Tăng âm bật, MASTER > 0',A.on&&A.k.master>0],...(w?[['Micro không dây: lắp pin + bật',D('wmic').bat&&D('wmic').on],['Bộ thu: cắm adapter + bật + nối vào cổng MIC/IN',D('rcv').on&&powered('rcv')&&!!peer('rcv.out')]]:[['Micro có dây: cắm vào cổng MIC/IN, công tắc ON',!!peer('mic.xlr')&&D('mic').on]]),['Núm kênh micro (IN/MIC) > 0',['in1','in2','in3'].some(k=>micActive(k)===(w?'wmic':'mic')&&A.k[k]>0)],['2 loa đấu đúng',sw.both],['Micro không hướng về phía loa',D(w?'wmic':'mic').aim!=='loa'],...(S.ampModel==='ampE'?[['ECHO về 0 (dạy học)',A.k.echo<=10]]:[]),['Bấm 🗣 Nói trên micro để thử (không thổi)',!!S.done[g]]];}
-  case 'boardCalib':{const lp=['lap','pc'].find(has);return [['Bảng có nguồn + USB với máy tính',powered('board')&&!!peer('board.usb')],['Đã cài driver (máy tính › 🖊 Bảng TT)',!!(lp&&D(lp).driver)],['Có hình chiếu lên bảng',projStatus().state==='img'],['Chuột phải › Calibrate, chạm lần lượt 4 dấu cộng',!!S.done.boardCalib]];}
-  case 'boardDraw':return [['Đã calibrate',!!S.done.boardCalib],['Chạm lên bảng để viết',!!S.done.boardDraw]];
+  case 'boardCalib':{const lp=['lap','pc'].find(has);return [['Bảng đã cắm nguồn nuôi',powered('board')],['Cáp USB bảng → máy tính',!!peer('board.usb')],['Máy tính đã cài driver + phần mềm bảng',!!(lp&&D(lp).driver)],['Phần mềm nhận bảng (USB + nguồn + driver)',!!(lp&&boardDetected(lp))],['Có hình chiếu lên bảng',projStatus().state==='img'],['🖊 IQBoard › Calibrate, chạm đúng 4 dấu + theo thứ tự',!!S.done.boardCalib]];}
+  case 'boardDraw':return [['Đã calibrate (nét không bị lệch)',!!S.done.boardCalib],['Kéo bút trên bảng để viết một nét',!!S.done.boardDraw]];
   case 'projShutdown':return [['Đã có hình chuẩn trước đó',anyDone(['projImage','pcOnProj','lapOnProj','boardImage','bothImage'])],['Bấm POWER 2 lần, chờ làm mát xong (đèn đỏ đứng)',has('proj')&&!D('proj').on&&!D('proj').cool],['Rút dây nguồn máy chiếu khỏi ổ điện',!!S.done.projShutdown]];
   case 'ampShutdown':return [['Đã có tiếng ra loa trước đó',anyDone(['micWired','micWireless','ampMusic'])],['Đưa MASTER về 0',D('amp').k.master===0],['Bấm POWER tắt tăng âm',!!S.done.ampShutdown]];
   case 'micBattery':return [['Đã thử micro không dây',!!S.done.micWireless],['Tháo pin micro không dây',!!S.done.micBattery]];
@@ -1671,18 +1743,21 @@ const WHY={
  pol:['Tiếng loa yếu, rỗng, mất trầm.',['Một loa đấu ngược cực tính','Micro đang hướng về phía loa','MASTER chưa được đưa về 0','Hai loa cùng trở kháng 8Ω']],
  micoff:['Nói vào micro có dây không nghe gì.',['Công tắc micro đang OFF','Micro không dây chưa có pin','Loa đang đấu song song','Echo đang để ở mức cao']],
  spill:['Hình tràn ra ngoài màn, viền sáng thừa trên tường.',['ZOOM quá lớn: thu nhỏ lại hoặc bật MASK','FOCUS chưa chỉnh cho hình rõ nét','KEYSTONE đang lệch hẳn sang một bên','INPUT đang chọn sai cổng tín hiệu vào']],
+ usbout:['Chạm bút lên bảng không có tác dụng gì.',['Cáp USB bảng → máy tính bị tuột','Máy chiếu đang chọn sai INPUT','Vòng FOCUS máy chiếu chưa chỉnh','Keystone đang lệch một bên']],
+ uncalib:['Nét viết hiện lệch khỏi chỗ bút chạm.',['Bảng mất chỉnh chuẩn, cần Calibrate lại','Cáp VGA máy chiếu chưa vặn vít','Máy tính đang để chế độ Extend','Nguồn nuôi của bảng bị lỏng']],
  splitpw:['Cả máy chiếu và tivi đều mất tín hiệu.',['Bộ chia VGA chưa được cấp nguồn','Máy chiếu chọn chế độ Ceiling','Tivi đang bật chế độ MUTE','Laptop chọn đầu ra Line out']],
  echo:['Tiếng nói vọng kéo dài, khó nghe.',['ECHO đang bật cao','BASS đang để thấp','MASTER đang ở 0','Micro chưa đánh dấu']],
 };
-const BRK={spill:['projImage','pcOnProj','lapOnProj','boardImage','bothImage'],input:['projImage','pcOnProj','lapOnProj','boardImage','bothImage'],winp:['projImage','pcOnProj','lapOnProj','boardImage','bothImage','tvImage'],mount:['projImage','pcOnProj','lapOnProj','boardImage','bothImage'],key:['projImage','pcOnProj','lapOnProj','boardImage','bothImage'],focus:['projImage','pcOnProj','lapOnProj','boardImage','bothImage'],zoom:['projImage','pcOnProj','lapOnProj','boardImage','bothImage'],screw:['projImage','pcOnProj','lapOnProj','boardImage','bothImage','tvImage'],audio:['tvSound','ampMusic'],tvsrc:['tvImage','tvSound','bothImage'],tvmute:['tvSound'],music:['ampMusic'],aim:['micWired','micWireless'],pol:['micWired','micWireless','ampMusic'],micoff:['micWired'],splitpw:['bothImage'],echo:['micWired','micWireless']};
+const BRK={usbout:['boardCalib','boardDraw'],uncalib:['boardCalib','boardDraw'],spill:['projImage','pcOnProj','lapOnProj','boardImage','bothImage'],input:['projImage','pcOnProj','lapOnProj','boardImage','bothImage'],winp:['projImage','pcOnProj','lapOnProj','boardImage','bothImage','tvImage'],mount:['projImage','pcOnProj','lapOnProj','boardImage','bothImage'],key:['projImage','pcOnProj','lapOnProj','boardImage','bothImage'],focus:['projImage','pcOnProj','lapOnProj','boardImage','bothImage'],zoom:['projImage','pcOnProj','lapOnProj','boardImage','bothImage'],screw:['projImage','pcOnProj','lapOnProj','boardImage','bothImage','tvImage'],audio:['tvSound','ampMusic'],tvsrc:['tvImage','tvSound','bothImage'],tvmute:['tvSound'],music:['ampMusic'],aim:['micWired','micWireless'],pol:['micWired','micWireless','ampMusic'],micoff:['micWired'],splitpw:['bothImage'],echo:['micWired','micWireless']};
 function startIncident(){
- const reset=S.st.goals.filter(g=>LIVE.includes(g)||g==='micWired'||g==='micWireless');
+ const reset=S.st.goals.filter(g=>LIVE.includes(g)||g==='micWired'||g==='micWireless'||g==='boardCalib'||g==='boardDraw');
  const cand=shuffle(FAULTS.filter(f=>WHY[f.id]&&(BRK[f.id]||[]).some(g=>reset.includes(g))&&f.ok()));
  const n=Math.min(2,cand.length);if(!n){S.phase='shutdown';return;}
  S.faults=cand.slice(0,n);S.faults.forEach(f=>f.f());
- reset.forEach(g=>{delete S.done[g];if(S._seen)delete S._seen[g];});
+ const broken=reset.filter(g=>S.faults.some(f=>(BRK[f.id]||[]).includes(g)));
+ broken.forEach(g=>{delete S.done[g];if(S._seen)delete S._seen[g];});
  S.st.goals.filter(g=>/Shutdown|Battery/.test(g)).forEach(g=>{delete S.done[g];if(S._seen)delete S._seen[g];});
- S.resetGoals=reset;S.phase='incident';S.hints=0;markPorts();update();
+ S.resetGoals=broken;S.phase='incident';S.hints=0;markPorts();update();
  beep(440,.15,'square',.05);setTimeout(()=>beep(330,.2,'square',.05),160);
  lockModal();
  $('#mbody').innerHTML=`<div class="incident"><div class="siren">🚨</div><h3>Tình huống phát sinh!</h3><p>Hệ thống bạn vừa lắp chạy được một lúc thì xảy ra:</p><ul>${S.faults.map(f=>`<li><b>${WHY[f.id][0]}</b></li>`).join('')}</ul><p class="muted">Tìm nguyên nhân và xử lý ngay trên bàn cho đến khi các yêu cầu sáng lại. Sau đó sẽ có câu hỏi "vì sao".</p><div class="row" style="justify-content:flex-end"><button class="btn" onclick="closeModal()">Bắt tay xử lý</button></div></div>`;

@@ -42,6 +42,8 @@ body.drawer .side{transform:none}
 .row{display:flex;gap:6px;flex-wrap:wrap;align-items:center}
 #ws{position:relative;padding:22px 18px 170px;display:flex;flex-wrap:wrap;gap:26px 30px;align-items:flex-end;justify-content:center;min-height:100%;background:linear-gradient(#0000 0,#0000 100%),repeating-linear-gradient(91deg,#c8a175 0 22px,#c19a6e 22px 47px,#cca97f 47px 80px,#c49c70 80px 104px)}
 #wires{position:absolute;left:0;top:0;pointer-events:none;z-index:40;overflow:visible}
+#wiresb{position:absolute;left:0;top:0;pointer-events:none;z-index:0;overflow:visible}
+#ws .dev{position:relative;z-index:1}
 .dev{display:flex;flex-direction:column;align-items:center;gap:4px}
 .dname{font-size:12px;font-weight:600;display:flex;gap:6px;align-items:center;background:#fffffff0;padding:3px 4px 3px 10px;border-radius:14px;box-shadow:0 2px 6px #0002}
 .stage{perspective:900px;perspective-origin:50% 20%;display:flex;align-items:center;justify-content:center;padding:24px 18px 34px;position:relative}
@@ -1253,19 +1255,43 @@ function markPorts(){
  });
 }
 /* dây vẽ bằng SVG */
+// Cổng có đang quay về phía người xem không? (mặt trước = con thứ 1 của .box, mặt sau = con thứ 2)
+function portVisible(el){
+ const face=el.closest('.face'),box=el.closest('.box');if(!face||!box)return true;
+ const id=box.id.slice(4);const ry=((S.ry[id]===undefined?BASE_Y:S.ry[id])%360+360)%360;
+ const frontVis=ry<90||ry>270;
+ const idx=Array.prototype.indexOf.call(box.children,face);
+ return idx===0?frontVis:idx===1?!frontVis:true;
+}
+// Điểm "mép máy" để dây chui ra khi cổng ở mặt khuất
+function edgePt(el,r0,sc){
+ const box=el.closest('.box');const r=(box||el).getBoundingClientRect();const p=el.getBoundingClientRect();
+ const cx=(p.left+p.width/2-r0.left)/sc;
+ const x=Math.max((r.left-r0.left)/sc+6,Math.min((r.right-r0.left)/sc-6,cx));
+ return [x,(r.bottom-r0.top)/sc-4];
+}
 function drawWires(){
- const svg=$('#wires'),ws=$('#ws');if(!svg||!ws||!S)return;
- const r0=ws.getBoundingClientRect();const sc=S.scale||1;svg.setAttribute('width',ws.offsetWidth);svg.setAttribute('height',ws.offsetHeight);
- let h='';
+ const svg=$('#wires'),bk=$('#wiresb'),ws=$('#ws');if(!svg||!ws||!S)return;
+ const r0=ws.getBoundingClientRect();const sc=S.scale||1;
+ [svg,bk].forEach(v=>{if(!v)return;v.setAttribute('width',ws.offsetWidth);v.setAttribute('height',ws.offsetHeight);});
+ let hf='',hb='';
  S.conns.forEach(c=>{
   const ea=document.querySelector(`#ws [data-pid="${c.a}"] .sk`),eb=document.querySelector(`#ws [data-pid="${c.b}"] .sk`);if(!ea||!eb)return;
-  const a=ea.getBoundingClientRect(),b=eb.getBoundingClientRect();
-  const x1=(a.left+a.width/2-r0.left)/sc,y1=(a.top+a.height/2-r0.top)/sc,x2=(b.left+b.width/2-r0.left)/sc,y2=(b.top+b.height/2-r0.top)/sc;
-  const sag=Math.min(140,40+Math.abs(x2-x1)*0.25);
+  const va=portVisible(ea),vb=portVisible(eb);
+  const pt=(el,vis)=>{if(vis){const r=el.getBoundingClientRect();return [(r.left+r.width/2-r0.left)/sc,(r.top+r.height/2-r0.top)/sc];}return edgePt(el,r0,sc);};
+  const [x1,y1]=pt(ea,va),[x2,y2]=pt(eb,vb);
   const col=CABLES[c.cable].col;
-  h+=`<path d="M${x1},${y1} C${x1},${y1+sag} ${x2},${y2+sag} ${x2},${y2}" stroke="#0004" stroke-width="7" fill="none"/><path d="M${x1},${y1} C${x1},${y1+sag} ${x2},${y2+sag} ${x2},${y2}" stroke="${col}" stroke-width="3" fill="none" stroke-linecap="round" opacity=".9"/><circle cx="${x1}" cy="${y1}" r="5" fill="${col}"/><circle cx="${x2}" cy="${y2}" r="5" fill="${col}"/>`;
+  const sag=Math.min(150,50+Math.abs(x2-x1)*0.22);
+  // dây thả xuống bàn rồi vòng sang máy kia: điểm điều khiển kéo xuống dưới cả hai đầu
+  const yb=Math.max(y1,y2)+sag;
+  const d=`M${x1},${y1} C${x1},${yb} ${x2},${yb} ${x2},${y2}`;
+  const seg=`<path d="${d}" stroke="#0005" stroke-width="7" fill="none" stroke-linecap="round"/><path d="${d}" stroke="${col}" stroke-width="3.5" fill="none" stroke-linecap="round"/><path d="${d}" stroke="#ffffff55" stroke-width="1" fill="none" stroke-linecap="round" transform="translate(0,-1)"/>`;
+  const plug=(x,y,vis)=>vis?`<circle cx="${x}" cy="${y}" r="5.5" fill="${col}" stroke="#fff" stroke-width="1.5"/>`:`<circle cx="${x}" cy="${y}" r="4" fill="${col}" opacity=".7"/>`;
+  if(va&&vb)hf+=seg+plug(x1,y1,1)+plug(x2,y2,1);
+  else hb+=seg+plug(x1,y1,va)+plug(x2,y2,vb);
  });
- if(svg._h!==h){svg._h=h;svg.innerHTML=h;}
+ if(svg._h!==hf){svg._h=hf;svg.innerHTML=hf;}
+ if(bk&&bk._h!==hb){bk._h=hb;bk.innerHTML=hb;}
 }
 let raf=null;function loop(){drawWires();raf=requestAnimationFrame(loop);}
 function showPop(h,ev){const p=$('#pop');p.innerHTML=h;p.style.display='block';const x=Math.min(ev.clientX+8,innerWidth-300),y=Math.min(ev.clientY+8,innerHeight-200);p.style.left=x+'px';p.style.top=y+'px';}
@@ -1290,7 +1316,7 @@ function showIntro(force){
 function buildStation(){
  MODE='station';Object.keys(LAST).forEach(k=>delete LAST[k]);
  document.body.classList.remove('drawer');
- $('#root').innerHTML=`<div class="layout"><div id="scrim" onclick="drawer(false)"></div><aside class="side" id="side"></aside><main class="main" id="main"><div class="coach" id="coach"></div><div id="ovwrap"><div id="ovsize"><div id="ws"><svg id="wires"></svg>${S.st.devs.map(devCard).join('')}</div></div></div><div id="dock"></div><div class="tray" id="tray"></div></main></div>`;
+ $('#root').innerHTML=`<div class="layout"><div id="scrim" onclick="drawer(false)"></div><aside class="side" id="side"></aside><main class="main" id="main"><div class="coach" id="coach"></div><div id="ovwrap"><div id="ovsize"><div id="ws"><svg id="wiresb"></svg><svg id="wires"></svg>${S.st.devs.map(devCard).join('')}</div></div></div><div id="dock"></div><div class="tray" id="tray"></div></main></div>`;
  enableDrag();renderTray();renderDock();markPorts();update();setTimeout(fit,50);
  if(!raf)loop();
  if(S.plan===null){if(!showIntro(false))askPlan();else MQ_PLAN=true;}

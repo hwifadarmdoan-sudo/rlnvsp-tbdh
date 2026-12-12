@@ -324,6 +324,13 @@ header{background:var(--deepest)!important}
  .xinfo{position:static}
  .modal .m,#modal .m{width:96%;padding:14px}
 }
+@media (min-width:880px){
+ .main{display:grid!important;grid-template-columns:1fr minmax(300px,380px);grid-template-rows:auto 1fr auto;grid-template-areas:"coach coach" "room side" "room tray";height:100%;overflow:hidden!important}
+ .coach{grid-area:coach}
+ #ovwrap{grid-area:room;height:100%;min-height:0}
+ #dock{grid-area:side;max-height:none!important;height:100%;border-top:0!important;border-left:3px solid var(--lime)}
+ .tray{grid-area:tray}
+}
 </style>
 </head>
 <body>

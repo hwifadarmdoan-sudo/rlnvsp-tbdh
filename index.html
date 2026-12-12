@@ -1231,8 +1231,8 @@ function renderCoach(){
  h+=`<span class="zm"><button onclick="zoomBy(-1)" title="Thu nhỏ bàn">−</button><button onclick="zoomBy(0)" title="Vừa khung">⤢</button><button onclick="zoomBy(1)" title="Phóng to bàn">+</button></span>`;
  h=`<div class="crow">${h}</div>`;
  if(S.phase==='incident'){if(S.mode==='practice')h+=`<button class="cbtn alt" onclick="faultHint()">💡 Gợi ý</button>`;h+=`<div class="next" style="color:#fecaca!important">🚨 Tình huống: ${S.faults.map(f=>WHY[f.id][0]).join(' · ')}</div>`;}
- else if(S.phase==='shutdown'&&S.mode==='practice'){const st=stepsFor();let nx=null;for(const [t,f] of st){let ok=false;try{ok=f();}catch(e){}if(!ok){nx=t;break;}}h+=`<div class="next">👉 Kết thúc buổi: ${nx||'tắt hệ thống đúng quy trình'}</div>`;}
- else if(S.mode==='practice'){const st=stepsFor();let nx=null;for(const [t,f] of st){let ok=false;try{ok=f();}catch(e){}if(!ok){nx=t;break;}}const dv=nx&&(/máy chiếu|nắp|INPUT|KEYSTONE|ZOOM|Installation|POWER 2/.test(nx)?'proj':/tăng âm|MASTER|loa|micro|AUX|MUSIC/.test(nx)?'amp':/tivi/.test(nx)?'tv':/Win|máy tính|đầu ra/.test(nx)?['lap','pc'].find(has):/Bảng|bảng|driver/.test(nx)?'board':null);const pend=S.st.goals.find(x=>!S.done[x]&&!/Shutdown|Battery/.test(x));const miss=pend&&goalDiag(pend).find(([t,o])=>!o);if(pend&&miss&&S.phase==='build'&&(!nx||/^B6|Kết thúc/.test(nx)))h+=`<div class="next" style="color:#fde68a!important;cursor:pointer" onclick="showDiag('${pend}')">⚠ Chưa đạt: ${miss[0]}</div>`;if(!(pend&&miss&&S.phase==='build'&&(!nx||/^B6|Kết thúc/.test(nx))))h+=`<div class="next">👉 ${nx||'Xong các bước 🎉'}${dv&&has(dv)?` <button class="cbtn sm" onclick="selectDev('${dv}')">Mở</button>`:''}</div>`;}
+ else if(S.phase==='shutdown'&&S.mode==='practice'){const st=stepsFor();let nx=null;for(const [t,f] of st){let ok=false;try{ok=f();}catch(e){}if(!ok){nx=t;break;}}h+=`<div class="next">👉 Kết thúc buổi: ${nx||'tắt hệ thống đúng quy trình'}${nx?` <button class="cbtn sm" onclick="buildHint()">💡 Gợi ý</button>`:''}</div>`;}
+ else if(S.mode==='practice'){const st=stepsFor();let nx=null;for(const [t,f] of st){let ok=false;try{ok=f();}catch(e){}if(!ok){nx=t;break;}}const dv=nx&&(/máy chiếu|nắp|INPUT|KEYSTONE|ZOOM|Installation|POWER 2/.test(nx)?'proj':/tăng âm|MASTER|loa|micro|AUX|MUSIC/.test(nx)?'amp':/tivi/.test(nx)?'tv':/Win|máy tính|đầu ra/.test(nx)?['lap','pc'].find(has):/Bảng|bảng|driver/.test(nx)?'board':null);const pend=S.st.goals.find(x=>!S.done[x]&&!/Shutdown|Battery/.test(x));const miss=pend&&goalDiag(pend).find(([t,o])=>!o);if(pend&&miss&&S.phase==='build'&&(!nx||/^B6|Kết thúc/.test(nx)))h+=`<div class="next" style="color:#fde68a!important"><span style="cursor:pointer" onclick="showDiag('${pend}')">⚠ Chưa đạt: ${miss[0]}</span> <button class="cbtn sm" onclick="buildHint()">💡 Gợi ý</button></div>`;if(!(pend&&miss&&S.phase==='build'&&(!nx||/^B6|Kết thúc/.test(nx))))h+=`<div class="next">👉 ${nx||'Xong các bước 🎉'}${dv&&has(dv)?` <button class="cbtn sm" onclick="selectDev('${dv}')">Mở</button>`:''}${nx?` <button class="cbtn sm" onclick="buildHint()">💡 Gợi ý</button>`:''}</div>`;}
  setHTML('coach',h);
 }
 function switchAmp(m){
@@ -1433,6 +1433,45 @@ function setupFault(stId){
 function faultHint(){
  if(S.hints>=S.faults.length){toast('Hết gợi ý.');return;}
  const f=S.faults[S.hints++];showTheory('💡 Gợi ý '+S.hints,'Hãy kiểm tra phần liên quan đến:',f.th);renderSide();
+}
+const STEPHINT=[
+ [/phương án kết nối/,'proc6'],
+ [/B1 · Cắm nguồn máy chiếu/,'nopower'],
+ [/B2 · Nối cáp hình/,'vgaScrew'],
+ [/Tháo nắp, bấm POWER/,'lens'],
+ [/INPUT đúng cổng/,'input'],
+ [/Win\+P/,'winp'],
+ [/MENU ›/,'mount'],
+ [/Keystone 0/,'keystone'],
+ [/Tivi: cắm nguồn/,'vgaAudio'],
+ [/Tivi: POWER, INPUT/,'tvSource'],
+ [/Tiếng: /,'lineOut'],
+ [/Bảng: cắm nguồn nuôi/,'boardPower'],
+ [/Bảng: cáp USB/,'board'],
+ [/đĩa cài › Full Installation/,'driver'],
+ [/Khởi động lại máy/,'driver'],
+ [/Calibrate, chạm 4 dấu/,'calib'],
+ [/Kéo bút viết thử/,'calib'],
+ [/Đấu 2 loa/,'polarity'],
+ [/Micro \+ bộ thu/,'micInput'],
+ [/RCA vào AUX/,'lineIn'],
+ [/Cắm nguồn, bật tăng âm/,'ampPower'],
+ [/Bật micro, pin/,'micBattery'],
+ [/Line out, phát/,'lineOut'],
+ [/Tăng MASTER từ từ/,'echo'],
+ [/Nói thử 2 micro/,'lacxen'],
+ [/Nghe nhạc ở 2 loa/,'polarity'],
+ [/Kết thúc: MASTER 0/,'ampPower'],
+ [/MASTER về 0/,'ampPower'],
+];
+function buildHint(){
+ const st=stepsFor();let nx=null;for(const [t,f] of st){let ok=false;try{ok=f();}catch(e){}if(!ok){nx=t;break;}}
+ if(!nx){toast('Bạn đã hoàn thành các bước ở trạm này rồi 🎉');return;}
+ const hit=STEPHINT.find(([re])=>re.test(nx));
+ let msg=`Việc tiếp theo: <b>${esc(nx)}</b>`;
+ if(/Keystone 0/.test(nx)&&TH.zoomfocus)msg+=`<div class="thbox"><b>${TH.zoomfocus[0]}</b><br>${TH.zoomfocus[1]}</div>`;
+ if(hit){showTheory('💡 Gợi ý',msg,hit[1],FIX[hit[1]]);}
+ else{toast('💡 '+nx,4500);}
 }
 
 
